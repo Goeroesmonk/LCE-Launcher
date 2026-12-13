@@ -29,6 +29,9 @@ LCE Launcher is built on Prism Launcher's interface but runs **only Legacy Conso
 - **Skins.** *Accounts → Manage Skins* (the same skin window as Prism) picks a skin, Classic/Slim model and an
   optional cape (PNG files in the `skins/capes` folder) for each LCE account. At launch it is packed into
   `Windows64Media/DLC/Custom Skins/Skin.pck`, in the same format Emerald uses, and shows up in-game under Custom Skins.
+- **Downloads behind a browser check** (e.g. neoLegacy): the launcher opens the file in your own browser, you pass
+  the check there, and it installs the zip from your Downloads folder as soon as it finishes, then moves the zip to
+  the Recycle Bin.
 - **Install from Zip.** Some hosts sit behind a browser check that blocks launchers. Download the zip in a
   browser and use *Install from Zip...* on the instance's Version page.
 - **Wrapper command** (for example `wine` on Linux/macOS), extra launch arguments, and an optional shared game folder

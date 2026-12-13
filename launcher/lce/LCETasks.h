@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <QDateTime>
 #include <QFile>
 #include <QFutureWatcher>
 #include <QHash>
@@ -11,6 +12,7 @@
 #include "tasks/Task.h"
 
 class QNetworkReply;
+class QTimer;
 class LCEInstance;
 
 /**
@@ -35,6 +37,8 @@ class LCEInstallTask : public Task {
     void startDownload();
     void downloadFinished();
     void install(const QString& zip, bool removeZip);
+    void startBrowserDownload();
+    void pollDownloads();
 
     QString m_gameDir;
     QString m_templateUrl;
@@ -46,6 +50,12 @@ class LCEInstallTask : public Task {
     QFile m_file;
     QPointer<QNetworkReply> m_reply;
     QString m_fatalError;
+    bool m_blockedByCheck = false;
+    // browser fallback: the user's browser downloads the zip; we pick it up from the Downloads folder
+    QTimer* m_pollTimer = nullptr;
+    QDateTime m_browserStart;
+    QString m_browserZip;
+    QHash<QString, qint64> m_seenSizes;
     int m_attempt = 0;
     bool m_aborted = false;
     QFutureWatcher<QString> m_watcher;

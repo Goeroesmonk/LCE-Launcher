@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "LCETasks.h"
 
+#include <QDesktopServices>
 #include <QDir>
+#include <QStandardPaths>
 #include <QFileInfo>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
@@ -10,6 +12,7 @@
 #include <QtConcurrent>
 
 #include "Application.h"
+#include "settings/SettingsObject.h"
 #include "FileSystem.h"
 #include "InstanceList.h"
 #include "lce/LCE.h"
@@ -35,9 +38,12 @@ LCEInstallTask::LCEInstallTask(QString gameDir, QString templateUrl, QString bra
             QFile f(stamp);
             if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
                 f.write(m_lastModified.toUtf8());
-        } else if (!m_localZip.isEmpty()) {
+        } else {
             QFile::remove(stamp);
         }
+        // the browser-downloaded zip is installed now; take it out of Downloads (into the Recycle Bin)
+        if (!m_browserZip.isEmpty() && !QFile::moveToTrash(m_browserZip))
+            QFile::remove(m_browserZip);
         emitSucceeded();
     });
 }
@@ -82,8 +88,7 @@ void LCEInstallTask::startDownload()
         const auto type = m_reply->header(QNetworkRequest::ContentTypeHeader).toString();
         const auto status = m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (status == 200 && type.contains("text/html", Qt::CaseInsensitive)) {
-            m_fatalError = tr("The server sent a web page instead of the game zip (it may be behind a browser check).\n\n"
-                              "Download the zip in your browser and use \"Install from Zip...\" on the instance's Version page.");
+            m_blockedByCheck = true;
             m_reply->abort();
         }
     });
@@ -113,6 +118,11 @@ void LCEInstallTask::downloadFinished()
 
     if (m_aborted) {
         QFile::remove(m_zipPath);
+        return;
+    }
+    if (m_blockedByCheck) {
+        QFile::remove(m_zipPath);
+        startBrowserDownload();
         return;
     }
     if (!m_fatalError.isEmpty()) {
@@ -152,10 +162,64 @@ void LCEInstallTask::install(const QString& zip, bool removeZip)
     }));
 }
 
+void LCEInstallTask::startBrowserDownload()
+{
+    // The server only serves the file to a real browser (it shows a browser check first). Let the user's browser
+    // pass the check and download it, then pick the zip up from the Downloads folder.
+    m_browserStart = QDateTime::currentDateTime().addSecs(-5);
+    m_seenSizes.clear();
+    setStatus(tr("This server needs a browser check. Finish the download in your browser; "
+                 "it will be installed from your Downloads folder automatically..."));
+    setDetails(m_url);
+    setProgress(0, 0);
+    QDesktopServices::openUrl(QUrl(m_url));
+    if (!m_pollTimer) {
+        m_pollTimer = new QTimer(this);
+        m_pollTimer->setInterval(1000);
+        connect(m_pollTimer, &QTimer::timeout, this, &LCEInstallTask::pollDownloads);
+    }
+    m_pollTimer->start();
+}
+
+void LCEInstallTask::pollDownloads()
+{
+    QDir dir(APPLICATION->settings()->get("DownloadsDir").toString());
+    if (!dir.exists())
+        dir.setPath(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+    const auto expected = QFileInfo(QUrl(m_url).path()).completeBaseName();
+    for (const auto& fi : dir.entryInfoList({ "*.zip" }, QDir::Files, QDir::Time)) {
+        if (fi.lastModified() < m_browserStart)
+            break;  // sorted newest first
+        // browsers may add " (1)" to the name; any brand-new zip is accepted if the name is unknown
+        if (!expected.isEmpty() && !fi.completeBaseName().startsWith(expected, Qt::CaseInsensitive))
+            continue;
+        // Firefox keeps a .part file next to the zip while downloading; Chrome/Edge rename when done
+        if (QFile::exists(fi.absoluteFilePath() + ".part") || fi.size() <= 0)
+            continue;
+        // wait until the size stops changing
+        const auto path = fi.absoluteFilePath();
+        const auto last = m_seenSizes.value(path, -1);
+        m_seenSizes[path] = fi.size();
+        if (last != fi.size())
+            continue;
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly) || f.read(2) != "PK")
+            continue;  // not a zip (yet)
+        f.close();
+        m_pollTimer->stop();
+        m_browserZip = path;
+        setDetails(path);
+        install(path, false);
+        return;
+    }
+}
+
 bool LCEInstallTask::abort()
 {
     if (!canAbort() || m_watcher.isRunning())
         return false;
+    if (m_pollTimer)
+        m_pollTimer->stop();
     m_aborted = true;
     if (m_reply)
         m_reply->abort();
