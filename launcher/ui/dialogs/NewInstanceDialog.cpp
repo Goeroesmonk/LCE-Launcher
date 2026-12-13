@@ -40,6 +40,7 @@
 #include "StringUtils.h"
 #endif
 #include "Application.h"
+#include "lce/LCE.h"
 #include "lce/LCEPages.h"
 #include "ui/pages/modplatform/ModpackProviderBasePage.h"
 #include "ui/pages/modplatform/import_ftb/ImportFTBPage.h"
@@ -245,7 +246,8 @@ QList<BasePage*> NewInstanceDialog::getPages()
     QList<BasePage*> pages;
 
     // LCE Launcher: Legacy Console Edition only (no Java Edition instances or modpacks)
-    pages.append(new LCENewInstancePage(this));
+    for (const auto& edition : LCE::editions())
+        pages.append(new LCENewInstancePage(this, edition.id));
 
     return pages;
 }

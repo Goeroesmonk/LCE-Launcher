@@ -16,28 +16,27 @@ class QPushButton;
 class QLabel;
 class QCheckBox;
 
-/** "LCE" page of the New Instance dialog: pick an edition and branch. */
+/** One page of the New Instance dialog's sidebar per LCE edition: pick a branch (or a URL for "Custom URL"). */
 class LCENewInstancePage : public QWidget, public BasePage {
     Q_OBJECT
    public:
-    explicit LCENewInstancePage(NewInstanceDialog* dialog, QWidget* parent = nullptr);
-    QString displayName() const override { return tr("Legacy Console Edition"); }
+    LCENewInstancePage(NewInstanceDialog* dialog, const QString& editionId, QWidget* parent = nullptr);
+    QString displayName() const override;
     QIcon icon() const override;
-    QString id() const override { return "lce"; }
+    QString id() const override { return "lce_" + m_editionId; }
     void openedImpl() override;
 
    private:
-    QString selectedEditionId() const;
     QString templateUrl() const;
-    void editionChanged();
     void refreshBranches(bool force);
     void suggest();
 
     NewInstanceDialog* m_dialog;
-    QTreeWidget* m_tree;
+    QString m_editionId;
     QLineEdit* m_url;
     QComboBox* m_branch;
     QPushButton* m_refresh;
+    bool m_branchesLoaded = false;
 };
 
 /** Version page of an LCE instance: edition, branch, install/update. */

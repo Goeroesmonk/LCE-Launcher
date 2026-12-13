@@ -40,30 +40,26 @@ static void fillBranches(QComboBox* box, const LCE::BranchInfo& info, const QStr
 }
 
 // ---------------------------------------------------------------------------
-// New instance page
+// New instance pages: one sidebar entry per edition
 // ---------------------------------------------------------------------------
-LCENewInstancePage::LCENewInstancePage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(parent), m_dialog(dialog)
+LCENewInstancePage::LCENewInstancePage(NewInstanceDialog* dialog, const QString& editionId, QWidget* parent)
+    : QWidget(parent), m_dialog(dialog), m_editionId(editionId)
 {
+    const auto* e = LCE::edition(editionId);
+    const bool custom = !e || e->id == LCE::CustomEditionId;
+
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
 
-    m_tree = new QTreeWidget(this);
-    m_tree->setHeaderLabels({ tr("Edition"), tr("Description") });
-    m_tree->setRootIsDecorated(false);
-    m_tree->setIconSize(QSize(32, 32));
-    for (const auto& e : LCE::editions()) {
-        auto* item = new QTreeWidgetItem({ e.name, e.description });
-        item->setIcon(0, APPLICATION->icons()->getIcon(e.iconKey));
-        item->setData(0, Qt::UserRole, e.id);
-        m_tree->addTopLevelItem(item);
-    }
-    m_tree->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    m_tree->header()->setStretchLastSection(true);
-    layout->addWidget(m_tree, 1);
+    auto* description = new QLabel(e ? e->description : QString(), this);
+    description->setWordWrap(true);
+    layout->addWidget(description);
 
     auto* form = new QFormLayout();
     m_url = new QLineEdit(this);
     m_url->setPlaceholderText("https://github.com/<owner>/<repo>/releases/download/<tag>/<file>.zip");
+    m_url->setReadOnly(!custom);
+    m_url->setText(custom ? QString() : e->url);
     form->addRow(tr("Download URL:"), m_url);
     auto* branchRow = new QHBoxLayout();
     m_branch = new QComboBox(this);
@@ -72,8 +68,10 @@ LCENewInstancePage::LCENewInstancePage(NewInstanceDialog* dialog, QWidget* paren
     branchRow->addWidget(m_refresh);
     form->addRow(tr("Branch:"), branchRow);
     layout->addLayout(form);
+    layout->addStretch(1);
 
-    connect(m_tree, &QTreeWidget::currentItemChanged, this, &LCENewInstancePage::editionChanged);
+    m_branch->addItem("Stable", "Stable");
+
     connect(m_url, &QLineEdit::editingFinished, this, [this] {
         refreshBranches(false);
         suggest();
@@ -82,23 +80,25 @@ LCENewInstancePage::LCENewInstancePage(NewInstanceDialog* dialog, QWidget* paren
     connect(m_refresh, &QPushButton::clicked, this, [this] { refreshBranches(true); });
 }
 
+QString LCENewInstancePage::displayName() const
+{
+    const auto* e = LCE::edition(m_editionId);
+    return e ? e->name : m_editionId;
+}
+
 QIcon LCENewInstancePage::icon() const
 {
-    return APPLICATION->icons()->getIcon("lce_neolegacy");
+    const auto* e = LCE::edition(m_editionId);
+    return APPLICATION->icons()->getIcon(e ? e->iconKey : "lce_custom");
 }
 
 void LCENewInstancePage::openedImpl()
 {
-    if (!m_tree->currentItem())
-        m_tree->setCurrentItem(m_tree->topLevelItem(0));
-    else
-        suggest();
-}
-
-QString LCENewInstancePage::selectedEditionId() const
-{
-    auto* item = m_tree->currentItem();
-    return item ? item->data(0, Qt::UserRole).toString() : QString();
+    if (!m_branchesLoaded) {
+        m_branchesLoaded = true;
+        refreshBranches(false);
+    }
+    suggest();
 }
 
 QString LCENewInstancePage::templateUrl() const
@@ -106,25 +106,9 @@ QString LCENewInstancePage::templateUrl() const
     return m_url->text().trimmed();
 }
 
-void LCENewInstancePage::editionChanged()
-{
-    const auto* e = LCE::edition(selectedEditionId());
-    if (!e)
-        return;
-    const bool custom = e->id == LCE::CustomEditionId;
-    m_url->setReadOnly(!custom);
-    m_url->setText(custom ? QString() : e->url);
-    refreshBranches(false);
-    suggest();
-}
-
 void LCENewInstancePage::refreshBranches(bool force)
 {
     const auto url = templateUrl();
-    m_branch->blockSignals(true);
-    m_branch->clear();
-    m_branch->addItem("Stable", "Stable");
-    m_branch->blockSignals(false);
     if (!LCE::isReleaseUrl(url))
         return;
     m_refresh->setEnabled(false);
@@ -147,15 +131,16 @@ void LCENewInstancePage::suggest()
 {
     if (!isOpened)
         return;
-    const auto* e = LCE::edition(selectedEditionId());
-    if (!e || (e->id == LCE::CustomEditionId && templateUrl().isEmpty())) {
+    const auto* e = LCE::edition(m_editionId);
+    const bool custom = !e || e->id == LCE::CustomEditionId;
+    if (!e || (custom && templateUrl().isEmpty())) {
         m_dialog->setSuggestedPack();
         return;
     }
     const auto branch = m_branch->currentData().toString().isEmpty() ? "Stable" : m_branch->currentData().toString();
-    const auto name = e->id == LCE::CustomEditionId ? tr("LCE") : e->name;
+    const auto name = custom ? tr("LCE") : e->name;
     m_dialog->setSuggestedPack(branch == "Stable" ? name : QString("%1 (%2)").arg(name, branch),
-                               new LCECreationTask(e->id, branch, e->id == LCE::CustomEditionId ? templateUrl() : QString()));
+                               new LCECreationTask(e->id, branch, custom ? templateUrl() : QString()));
     m_dialog->setSuggestedIcon(e->iconKey);
 }
 
