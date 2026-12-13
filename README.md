@@ -11,7 +11,8 @@
 
 ## What it does
 
-LCE Launcher keeps everything Prism Launcher does and adds LCE support modelled on the
+LCE Launcher is built on Prism Launcher's interface but runs **only Legacy Console Edition**
+(Java Edition support is removed). LCE support is modelled on the
 [LCE Emerald Launcher](https://github.com/LCE-Hub/LCE-Emerald-Launcher):
 
 - **LCE instances.** *Add Instance → Legacy Console Edition* lists the same editions as Emerald
@@ -21,8 +22,9 @@ LCE Launcher keeps everything Prism Launcher does and adds LCE support modelled 
   worlds, settings, `uid.dat`, `username.txt` and server lists are kept, and the server's `Last-Modified`
   header is stored in `update_timestamp.txt`. Updates are checked at startup and with
   *Help → Check for Game Updates*. Instances with a new build get a yellow badge and an **Update Game** button.
-- **LCE accounts.** *Accounts → Add LCE* stores a username and UID (generate one, type one in, or import the
-  `uid.dat` of an existing instance). No Microsoft account is needed. Before each launch `username.txt` and
+- **LCE accounts.** *Accounts → Add LCE* stores a username and UID. The UID is made from the username, so the same name
+  always gets the same UID. You can also import the UID (and name) from **LCE Emerald Launcher**, or the
+  `uid.dat` of an existing instance. New accounts start with your Emerald profile if one is found. No Microsoft account is needed. Before each launch `username.txt` and
   `uid.dat` are written, and the Emerald partner servers are added to `servers.db` (can be turned off).
 - **Install from Zip.** Some hosts sit behind a browser check that blocks launchers. Download the zip in a
   browser and use *Install from Zip...* on the instance's Version page.
@@ -34,8 +36,6 @@ LCE Launcher keeps everything Prism Launcher does and adds LCE support modelled 
 It has its own name, icon, app ID (`io.github.goeroesmonk.LCELauncher`), binary (`lcelauncher`) and data folder
 (`%APPDATA%\LCELauncher` on Windows, `~/.local/share/LCELauncher` on Linux), so it never touches a Prism install.
 
-Microsoft sign-in and CurseForge are off in this fork, because Prism's API keys are not reused.
-Set `-DLauncher_MSA_CLIENT_ID=...` and `-DLauncher_CURSEFORGE_API_KEY=...` with your own keys to turn them back on.
 
 ## Building
 

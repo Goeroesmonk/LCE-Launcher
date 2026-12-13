@@ -72,6 +72,13 @@ LauncherPage::LauncherPage(QWidget* parent) : QWidget(parent), ui(new Ui::Launch
 {
     ui->setupUi(this);
 
+    // LCE Launcher: no Java Edition, so hide the mods, skins and Java folders
+    for (auto* w : std::initializer_list<QWidget*>{ ui->labelModsDir, ui->modsDirTextBox, ui->modsDirBrowseBtn, ui->labelSkinsDir,
+                                                    ui->skinsDirTextBox, ui->skinsDirBrowseBtn, ui->labelJavaDir, ui->javaDirTextBox,
+                                                    ui->javaDirBrowseBtn }) {
+        w->setVisible(false);
+    }
+
     ui->sortingModeGroup->setId(ui->sortByNameBtn, Sort_Name);
     ui->sortingModeGroup->setId(ui->sortLastLaunchedBtn, Sort_LastLaunch);
     ui->sortingModeGroup->setId(ui->sortByPlaytimeBtn, Sort_Playtime);

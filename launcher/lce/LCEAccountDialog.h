@@ -3,6 +3,8 @@
 
 #include <QDialog>
 
+#include "lce/LCE.h"
+
 class QLineEdit;
 
 /** Username + UID editor for Legacy Console Edition accounts (like Emerald's profile/UID settings). */
@@ -18,7 +20,10 @@ class LCEAccountDialog : public QDialog {
 
    private:
     void importFromInstance();
+    void importFromEmerald();
+    void applyEmerald(const LCE::EmeraldProfile& profile);
 
     QLineEdit* m_name;
     QLineEdit* m_uid;
+    bool m_uidFollowsName = true;
 };

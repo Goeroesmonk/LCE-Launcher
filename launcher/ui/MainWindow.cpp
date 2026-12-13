@@ -228,8 +228,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         auto* instanceFolderMenu = new QMenu(this);
         instanceFolderMenu->addAction(ui->actionViewInstanceDataFolder);
         instanceFolderMenu->addAction(ui->actionViewInstanceDotMinecraftFolder);
-        instanceFolderMenu->addAction(ui->actionViewInstanceModsFolder);
-        instanceFolderMenu->addAction(ui->actionViewInstanceModConfigsFolder);
         instanceFolderMenu->addAction(ui->actionViewInstanceScreenshotsFolder);
         ui->actionViewSelectedInstFolder->setMenu(instanceFolderMenu);
 
@@ -264,7 +262,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             ui->mainToolBar->addAction(ui->actionCloseWindow);
         }
 
-        ui->actionViewJavaFolder->setEnabled(BuildConfig.JAVA_DOWNLOADER_ENABLED);
+        // LCE Launcher: no Java Edition, so no Java, mods, skins or modpack export
+        for (auto* action : { ui->actionViewJavaFolder, ui->actionViewCentralModsFolder, ui->actionViewSkinsFolder,
+                              ui->actionManageSkins, ui->actionExportInstance }) {
+            action->setVisible(false);
+        }
     }
 
     {  // logs viewing
@@ -744,7 +746,6 @@ void MainWindow::repopulateAccountsMenu()
     ui->accountsMenu->addAction(ui->actionNoDefaultAccount);
 
     ui->accountsMenu->addSeparator();
-    ui->accountsMenu->addAction(ui->actionManageSkins);
     ui->accountsMenu->addAction(ui->actionManageAccounts);
 
     accountsButtonMenu->addActions(ui->accountsMenu->actions());

@@ -716,7 +716,11 @@ std::unique_ptr<MinecraftInstance> InstanceList::loadInstance(const InstanceId& 
         qDebug() << "Loaded LCE instance" << inst->name() << "from" << inst->instanceRoot();
         return inst;
     }
-    if (!instType.isEmpty() && instType != "OneSix") {
+    if (instType.isEmpty() || instType == "OneSix") {
+        qDebug() << "Skipping Java Edition instance" << id << "(LCE Launcher only runs Legacy Console Edition)";
+        return nullptr;
+    }
+    if (instType != "OneSix") {
         qDebug() << "Instance " << id << "has invalid type" << instType;
         return nullptr;
     }

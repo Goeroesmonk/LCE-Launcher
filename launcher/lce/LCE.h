@@ -73,6 +73,18 @@ QString installBuild(const QString& gameDir, const QString& zipPath);
 /** Merges servers into servers.db (MCSV v1 format used by LCE), deduplicated by ip:port. */
 bool writeServersDb(const QString& gameDir, const QList<Server>& servers);
 
-QString newUid();
+/** The UID for a username: always the same for the same name (SHA-256 based, Emerald's 0x + 16 hex digits format). */
+QString uidForUsername(const QString& username);
+
+/** A player identity found in an LCE Emerald Launcher install. */
+struct EmeraldProfile {
+    QString username;  // from emerald_legacy_config.json (or the instance's username.txt)
+    QString uid;       // from the instance's uid.dat
+    QString instance;  // Emerald instance folder name
+};
+/** Emerald's data folder (for example %LOCALAPPDATA%\com.emerald.legacy), or empty if Emerald is not installed. */
+QString emeraldDataDir();
+/** UIDs used by Emerald instances, newest first, one entry per distinct UID. */
+QList<EmeraldProfile> findEmeraldProfiles();
 
 }  // namespace LCE

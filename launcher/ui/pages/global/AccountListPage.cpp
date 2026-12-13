@@ -84,10 +84,9 @@ AccountListPage::AccountListPage(QWidget* parent) : QMainWindow(parent), ui(new 
 
     updateButtonStates();
 
-    // Xbox authentication won't work without a client identifier, so disable the button if it is missing
-    if (~APPLICATION->capabilities() & Application::SupportsMSA) {
-        ui->actionAddMicrosoft->setVisible(false);
-        ui->actionAddMicrosoft->setToolTip(tr("No Microsoft Authentication client ID was set."));
+    // LCE Launcher: only LCE accounts (username + UID); no Microsoft or Java offline accounts
+    for (auto* action : { ui->actionAddMicrosoft, ui->actionAddOffline, ui->actionRefresh, ui->actionManageSkins }) {
+        action->setVisible(false);
     }
 }
 

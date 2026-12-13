@@ -14,8 +14,9 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QPointer>
-#include <QRandomGenerator>
+#include <QCryptographicHash>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <algorithm>
 
 #include "Application.h"
@@ -376,9 +377,68 @@ bool writeServersDb(const QString& gameDir, const QList<Server>& servers)
     return f.write(out) == out.size();
 }
 
-QString newUid()
+QString uidForUsername(const QString& username)
 {
-    return QString("0x%1").arg(QRandomGenerator::global()->generate64(), 16, 16, QChar('0')).toUpper().replace("0X", "0x");
+    const auto hash = QCryptographicHash::hash(("LCELauncher-uid:" + username.trimmed()).toUtf8(), QCryptographicHash::Sha256);
+    quint64 value = 0;
+    for (int i = 0; i < 8; i++)
+        value = (value << 8) | static_cast<quint8>(hash.at(i));
+    return "0x" + QString("%1").arg(value, 16, 16, QChar('0')).toUpper();
+}
+
+static QString readSmallFile(const QString& path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly) || f.size() > 4096)
+        return {};
+    return QString::fromUtf8(f.readAll()).trimmed();
+}
+
+QString emeraldDataDir()
+{
+    // Emerald (a Tauri app, identifier com.emerald.legacy) keeps its data in the local app data folder:
+    // %LOCALAPPDATA% on Windows, ~/.local/share on Linux, ~/Library/Application Support on macOS.
+    for (const auto& base : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation)) {
+        const auto dir = FS::PathCombine(base, "com.emerald.legacy");
+        if (QFileInfo(dir).isDir())
+            return dir;
+    }
+    return {};
+}
+
+QList<EmeraldProfile> findEmeraldProfiles()
+{
+    QList<EmeraldProfile> out;
+    const auto root = emeraldDataDir();
+    if (root.isEmpty())
+        return out;
+
+    QString configName;
+    {
+        QFile f(FS::PathCombine(root, "emerald_legacy_config.json"));
+        if (f.open(QIODevice::ReadOnly))
+            configName = QJsonDocument::fromJson(f.readAll()).object().value("username").toString().trimmed();
+    }
+
+    QDir instances(FS::PathCombine(root, "instances"));
+    auto dirs = instances.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+    // newest uid.dat first
+    std::sort(dirs.begin(), dirs.end(), [](const QFileInfo& a, const QFileInfo& b) {
+        return QFileInfo(FS::PathCombine(a.filePath(), "uid.dat")).lastModified() >
+               QFileInfo(FS::PathCombine(b.filePath(), "uid.dat")).lastModified();
+    });
+    QSet<QString> seen;
+    for (const auto& dir : dirs) {
+        const auto uid = readSmallFile(FS::PathCombine(dir.filePath(), "uid.dat"));
+        if (uid.isEmpty() || seen.contains(uid))
+            continue;
+        seen.insert(uid);
+        auto name = configName;
+        if (name.isEmpty())
+            name = readSmallFile(FS::PathCombine(dir.filePath(), "username.txt"));
+        out.append({ name, uid, dir.fileName() });
+    }
+    return out;
 }
 
 }  // namespace LCE

@@ -188,7 +188,7 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
                 page->setSearchTerm(m_searchTerm);
                 m_container->selectPage(page->id());
             }
-        } else {
+        } else if (m_importPage) {
             m_container->selectPage("import");
             m_importPage->setUrl(url);
             m_importPage->setExtraInfo(extraInfo);
@@ -244,20 +244,8 @@ QList<BasePage*> NewInstanceDialog::getPages()
 {
     QList<BasePage*> pages;
 
-    m_importPage = new ImportPage(this);
-
+    // LCE Launcher: Legacy Console Edition only (no Java Edition instances or modpacks)
     pages.append(new LCENewInstancePage(this));
-    pages.append(new CustomPage(this));
-    pages.append(m_importPage);
-    pages.append(new AtlPage(this));
-    if (APPLICATION->capabilities() & Application::SupportsFlame) {
-        pages.append(new FlamePage(this));
-    }
-    pages.append(new FtbPage(this));
-    pages.append(new LegacyFTB::Page(this));
-    pages.append(new FTBImportAPP::ImportFTBPage(this));
-    pages.append(new ModrinthPage(this));
-    pages.append(new TechnicPage(this));
 
     return pages;
 }
