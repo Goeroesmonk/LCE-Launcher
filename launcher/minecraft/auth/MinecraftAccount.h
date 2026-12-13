@@ -101,6 +101,10 @@ class MinecraftAccount : public QObject, public Usable {
     bool isLCE() const { return !data.lceUid.isEmpty(); }
     QString lceUid() const { return data.lceUid; }
     void setLCE(const QString& username, const QString& uid);
+    QString lceSkin() const { return data.lceSkin; }
+    bool lceSkinSlim() const { return data.lceSkinSlim; }
+    QString lceCape() const { return data.lceCape; }
+    void setLCESkin(const QString& skinFile, bool slim, const QString& capeFile);
 
    public: /* manipulation */
     shared_qobject_ptr<AuthFlow> login(bool useDeviceCode = false);

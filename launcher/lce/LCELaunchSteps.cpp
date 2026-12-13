@@ -2,11 +2,13 @@
 #include "LCELaunchSteps.h"
 
 #include <QFile>
+#include <QImage>
 #include <QStandardPaths>
 
 #include "Application.h"
 #include "FileSystem.h"
 #include "launch/LaunchTask.h"
+#include "settings/SettingsObject.h"
 #include "lce/LCE.h"
 #include "lce/LCEInstance.h"
 
@@ -43,6 +45,34 @@ void LCEPrepareGame::executeTask()
     }
     if (inst->settings()->get("LCEAddDefaultServers").toBool())
         LCE::writeServersDb(dir, LCE::defaultServers());
+
+    // Skin: build the "Custom Skins" pack from the account's skin, like Emerald does before launch.
+    const auto packPath = LCE::skinPackPath(dir);
+    if (m_session->lce_skin.isEmpty()) {
+        QFile::remove(packPath);
+    } else {
+        const auto skinsDir = APPLICATION->settings()->get("SkinsDir").toString();
+        QImage skin(FS::PathCombine(skinsDir, m_session->lce_skin));
+        QByteArray cape;
+        if (!m_session->lce_cape.isEmpty()) {
+            QFile capeFile(FS::PathCombine(skinsDir, "capes", m_session->lce_cape));
+            if (capeFile.open(QIODevice::ReadOnly))
+                cape = capeFile.readAll();
+        }
+        const auto pck = LCE::buildSkinPck(skin, m_session->lce_skin_slim, LCE::supportsSlimSkins(inst->editionId()),
+                                           m_session->player_name, cape);
+        if (pck.isEmpty()) {
+            emit logLine(tr("Skin %1 could not be loaded (it must be a 64x64 or 64x32 PNG); the game will use its default skins.\n")
+                             .arg(m_session->lce_skin),
+                         MessageLevel::Warning);
+        } else if (FS::ensureFilePathExists(packPath) && writeFile(packPath, pck)) {
+            emit logLine(tr("Skin %1 added as a custom skin pack. Choose it in-game from the \"Custom Skins\" pack.\n")
+                             .arg(m_session->lce_skin),
+                         MessageLevel::Launcher);
+        } else {
+            emit logLine(tr("Could not write %1\n").arg(packPath), MessageLevel::Warning);
+        }
+    }
     emit logLine(tr("Playing as %1 (UID %2)\n").arg(m_session->player_name, m_session->lce_uid), MessageLevel::Launcher);
     emitSucceeded();
 }

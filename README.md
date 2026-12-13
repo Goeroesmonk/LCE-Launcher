@@ -26,6 +26,9 @@ LCE Launcher is built on Prism Launcher's interface but runs **only Legacy Conso
   always gets the same UID. You can also import the UID (and name) from **LCE Emerald Launcher**, or the
   `uid.dat` of an existing instance. New accounts start with your Emerald profile if one is found. No Microsoft account is needed. Before each launch `username.txt` and
   `uid.dat` are written, and the Emerald partner servers are added to `servers.db` (can be turned off).
+- **Skins.** *Accounts → Manage Skins* (the same skin window as Prism) picks a skin, Classic/Slim model and an
+  optional cape (PNG files in the `skins/capes` folder) for each LCE account. At launch it is packed into
+  `Windows64Media/DLC/Custom Skins/Skin.pck`, in the same format Emerald uses, and shows up in-game under Custom Skins.
 - **Install from Zip.** Some hosts sit behind a browser check that blocks launchers. Download the zip in a
   browser and use *Install from Zip...* on the instance's Version page.
 - **Wrapper command** (for example `wine` on Linux/macOS), extra launch arguments, and an optional shared game folder

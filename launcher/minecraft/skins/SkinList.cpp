@@ -370,6 +370,15 @@ void SkinList::save()
 
 int SkinList::getSelectedAccountSkin()
 {
+    if (m_acct->isLCE()) {
+        // LCE Launcher: the account remembers its skin by file name
+        for (int i = 0; i < m_skinList.count(); i++) {
+            if (!m_acct->lceSkin().isEmpty() && QFileInfo(m_skinList[i].getPath()).fileName() == m_acct->lceSkin()) {
+                return i;
+            }
+        }
+        return -1;
+    }
     const auto& skin = m_acct->accountData()->minecraftProfile.skin;
     for (int i = 0; i < m_skinList.count(); i++) {
         if (m_skinList[i].getURL() == skin.url) {

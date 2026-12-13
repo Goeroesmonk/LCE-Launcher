@@ -118,6 +118,10 @@ struct AccountData {
 
     //! LCE Launcher: UID written to uid.dat for Legacy Console Edition (empty for other accounts)
     QString lceUid;
+    //! LCE Launcher: skin file name in the skins folder, its model, and cape file name in skins/capes (empty = none)
+    QString lceSkin;
+    bool lceSkinSlim = false;
+    QString lceCape;
 
     // runtime only information (not saved with the account)
     QString internalId;

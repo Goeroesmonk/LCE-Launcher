@@ -23,6 +23,7 @@
 
 #include <FileSystem.h>
 #include <QAction>
+#include <QDir>
 #include <QDialog>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -89,6 +90,16 @@ SkinManageDialog::SkinManageDialog(QWidget* parent, MinecraftAccountPtr acct)
     });
 
     setupCapes();
+
+    if (m_acct->isLCE()) {
+        setWindowTitle(tr("Manage Skins (Legacy Console Edition)"));
+        // show the account's saved model and cape on its current skin
+        const auto current = m_list.getSelectedAccountSkin();
+        if (auto* skin = current < 0 ? nullptr : m_list.skin(m_list.index(current).data(Qt::UserRole).toString()); skin) {
+            skin->setModel(m_acct->lceSkinSlim() ? SkinModel::SLIM : SkinModel::CLASSIC);
+            skin->setCapeId(m_acct->lceCape());
+        }
+    }
 
     m_ui->listView->setCurrentIndex(m_list.index(m_list.getSelectedAccountSkin()));
 
@@ -188,6 +199,10 @@ QPixmap previewCape(const QImage& capeImage, bool elytra = false)
 
 void SkinManageDialog::setupCapes()
 {
+    if (m_acct->isLCE()) {
+        setupLCECapes();
+        return;
+    }
     // FIXME: add a model for this, download/refresh the capes on demand
     auto& accountData = *m_acct->accountData();
     int index = 0;
@@ -240,6 +255,27 @@ void SkinManageDialog::setupCapes()
     }
 }
 
+void SkinManageDialog::setupLCECapes()
+{
+    // LCE Launcher: capes are local PNG files in <skins>/capes (Legacy Console Edition loads them from the skin pack)
+    m_ui->capeCombo->addItem(tr("No Cape"), QVariant());
+    auto capesDir = FS::PathCombine(m_list.getDir(), "capes");
+    FS::ensureFolderPathExists(capesDir);
+    int index = 0;
+    for (const auto& entry : QDir(capesDir).entryInfoList({ "*.png" }, QDir::Files, QDir::Name | QDir::IgnoreCase)) {
+        QImage capeImage;
+        if (!capeImage.load(entry.absoluteFilePath())) {
+            continue;
+        }
+        index++;
+        const auto id = entry.fileName();
+        m_capes[id] = capeImage;
+        m_ui->capeCombo->addItem(previewCape(capeImage, m_ui->elytraCB->isChecked()), entry.completeBaseName(), id);
+        m_capesIdx[id] = index;
+    }
+    m_ui->capeCombo->setCurrentIndex(m_capesIdx.value(m_acct->lceCape(), 0));
+}
+
 void SkinManageDialog::on_capeCombo_currentIndexChanged(int /*index*/)
 {
     auto id = m_ui->capeCombo->currentData();
@@ -286,6 +322,18 @@ void SkinManageDialog::accept()
     }
     auto path = skin->getPath();
 
+    if (m_acct->isLCE()) {
+        // LCE Launcher: nothing to upload; the skin pack is built from these files when the game starts
+        if (!QFile::exists(path)) {
+            CustomMessageBox::selectable(this, tr("Skin"), tr("Skin file does not exist!"), QMessageBox::Warning)->exec();
+            reject();
+            return;
+        }
+        m_acct->setLCESkin(QFileInfo(path).fileName(), skin->getModel() == SkinModel::SLIM, skin->getCapeId());
+        QDialog::accept();
+        return;
+    }
+
     ProgressDialog prog(this);
     NetJob::Ptr skinUpload{ new NetJob(tr("Change skin"), APPLICATION->network(), 1) };
 
@@ -314,6 +362,11 @@ void SkinManageDialog::accept()
 
 void SkinManageDialog::on_resetBtn_clicked()
 {
+    if (m_acct->isLCE()) {
+        m_acct->setLCESkin({}, false, {});
+        QDialog::accept();
+        return;
+    }
     ProgressDialog prog(this);
     NetJob::Ptr skinReset{ new NetJob(tr("Reset skin"), APPLICATION->network(), 1) };
     skinReset->addNetAction(makeSkinDeleteRequest(m_acct->accessToken()));

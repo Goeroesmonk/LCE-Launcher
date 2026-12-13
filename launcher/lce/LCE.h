@@ -13,6 +13,7 @@
 #include <QList>
 #include <QNetworkRequest>
 #include <QSet>
+#include <QImage>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -75,6 +76,16 @@ bool writeServersDb(const QString& gameDir, const QList<Server>& servers);
 
 /** The UID for a username: always the same for the same name (SHA-256 based, Emerald's 0x + 16 hex digits format). */
 QString uidForUsername(const QString& username);
+
+/** Editions whose game supports 64x64 slim (Alex) skins natively. */
+bool supportsSlimSkins(const QString& editionId);
+/** Where the game looks for the custom skin pack. */
+QString skinPackPath(const QString& gameDir);
+/**
+ * Builds a Skin.pck (PCK v3, little endian) holding one skin and an optional cape, in the same layout
+ * LCE Emerald Launcher writes, so the skin shows up in-game under "Custom Skins". Returns empty on error.
+ */
+QByteArray buildSkinPck(const QImage& skin, bool slim, bool slimSupported, const QString& displayName, const QByteArray& capePng);
 
 /** A player identity found in an LCE Emerald Launcher install. */
 struct EmeraldProfile {

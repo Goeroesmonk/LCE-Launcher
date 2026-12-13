@@ -25,6 +25,10 @@ struct AuthSession {
     QString user_type;
     // LCE Launcher: UID for Legacy Console Edition (uid.dat)
     QString lce_uid;
+    // LCE Launcher: skin (file in the skins folder), slim model, cape (file in skins/capes)
+    QString lce_skin;
+    bool lce_skin_slim = false;
+    QString lce_cape;
     // the actual launch mode for this session
     LaunchMode launchMode;
 };

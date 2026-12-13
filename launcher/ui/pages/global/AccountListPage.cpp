@@ -85,7 +85,7 @@ AccountListPage::AccountListPage(QWidget* parent) : QMainWindow(parent), ui(new 
     updateButtonStates();
 
     // LCE Launcher: only LCE accounts (username + UID); no Microsoft or Java offline accounts
-    for (auto* action : { ui->actionAddMicrosoft, ui->actionAddOffline, ui->actionRefresh, ui->actionManageSkins }) {
+    for (auto* action : { ui->actionAddMicrosoft, ui->actionAddOffline, ui->actionRefresh }) {
         action->setVisible(false);
     }
 }
@@ -254,7 +254,7 @@ void AccountListPage::updateButtonStates()
     ui->actionRemove->setEnabled(accountIsReady);
     ui->actionEditLCE->setEnabled(accountIsReady && accountIsLCE);
     ui->actionSetDefault->setEnabled(accountIsReady);
-    ui->actionManageSkins->setEnabled(accountIsReady && accountIsOnline);
+    ui->actionManageSkins->setEnabled(accountIsReady && (accountIsOnline || accountIsLCE));
     ui->actionRefresh->setEnabled(accountIsReady && accountIsOnline);
 
     if (m_accounts->defaultAccount().get() == nullptr) {

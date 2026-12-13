@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "LCE.h"
 
+#include <QBuffer>
 #include <QDataStream>
+#include <QPainter>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -384,6 +386,122 @@ QString uidForUsername(const QString& username)
     for (int i = 0; i < 8; i++)
         value = (value << 8) | static_cast<quint8>(hash.at(i));
     return "0x" + QString("%1").arg(value, 16, 16, QChar('0')).toUpper();
+}
+
+bool supportsSlimSkins(const QString& editionId)
+{
+    return editionId == "legacy_evolved" || editionId == "refourj";
+}
+
+QString skinPackPath(const QString& gameDir)
+{
+    return FS::PathCombine(FS::PathCombine(gameDir, "Windows64Media"), "DLC", "Custom Skins", "Skin.pck");
+}
+
+namespace {
+struct PckProp {
+    QString key;
+    QString value;
+};
+struct PckAsset {
+    QString path;
+    quint32 type;  // 0 = skin, 1 = cape
+    QByteArray data;
+    QList<PckProp> props;
+};
+
+void writeU32(QDataStream& out, quint32 v)
+{
+    out << v;
+}
+void writeUtf16(QDataStream& out, const QString& s)
+{
+    writeU32(out, static_cast<quint32>(s.size()));
+    for (const QChar c : s)
+        out << static_cast<quint16>(c.unicode());
+    writeU32(out, 0);
+}
+
+// Same id Emerald derives from the player name (JavaScript string hash, absolute value, last 8 digits).
+QString seededId(const QString& name)
+{
+    qint32 hash = 0;
+    for (const QChar c : name)
+        hash = static_cast<qint32>(static_cast<quint32>(hash) * 31u + c.unicode());
+    const qint64 absHash = hash < 0 ? -static_cast<qint64>(hash) : hash;
+    return QString::number(absHash).rightJustified(8, '0').right(8);
+}
+}  // namespace
+
+QByteArray buildSkinPck(const QImage& source, bool slim, bool slimSupported, const QString& displayName, const QByteArray& capePng)
+{
+    if (source.isNull() || source.width() != 64 || (source.height() != 64 && source.height() != 32))
+        return {};
+
+    // Games without slim support get the classic 64x32 layout (as Emerald does).
+    const int height = slimSupported ? 64 : 32;
+    QImage skin(64, height, QImage::Format_ARGB32);
+    skin.fill(Qt::transparent);
+    {
+        QPainter painter(&skin);
+        painter.drawImage(0, 0, source);
+    }
+    QByteArray skinPng;
+    {
+        QBuffer buffer(&skinPng);
+        buffer.open(QIODevice::WriteOnly);
+        if (!skin.save(&buffer, "PNG"))
+            return {};
+    }
+
+    const bool modernHeight = source.height() == 64;
+    const QString anim = slim ? (slimSupported ? "0x00080000" : "0x00041800") : (modernHeight ? "0x00040000" : "0x00000000");
+    const auto id = seededId(displayName);
+
+    PckAsset skinAsset{ QString("dlcskin%1.png").arg(id), 0, skinPng, {} };
+    skinAsset.props << PckProp{ "DISPLAYNAME", displayName } << PckProp{ "GAME_FLAGS", "0x18" } << PckProp{ "FREE", "1" }
+                    << PckProp{ "ANIM", anim };
+    if (slim && !slimSupported) {
+        // thinner arms for games that only know the classic model
+        skinAsset.props << PckProp{ "BOX", "ARM0 -2 -2 -2 3 12 4 40 16 0 0 0" } << PckProp{ "BOX", "ARM1 -1 -2 -2 3 12 4 40 16 0 1 0" };
+    }
+    skinAsset.props << PckProp{ "THEMENAME", BuildConfig.LAUNCHER_DISPLAYNAME } << PckProp{ "CAPEPATH", QString("dlccape%1.png").arg(id) };
+
+    QList<PckAsset> assets{ skinAsset };
+    if (!capePng.isEmpty())
+        assets << PckAsset{ QString("dlccape%1.png").arg(id), 1, capePng, {} };
+
+    // property table: keys in order of first use
+    QStringList keys;
+    for (const auto& a : assets)
+        for (const auto& p : a.props)
+            if (!keys.contains(p.key))
+                keys << p.key;
+
+    QByteArray out;
+    QDataStream s(&out, QIODevice::WriteOnly);
+    s.setByteOrder(QDataStream::LittleEndian);
+    writeU32(s, 3);  // version
+    writeU32(s, static_cast<quint32>(keys.size()));
+    for (int i = 0; i < keys.size(); i++) {
+        writeU32(s, static_cast<quint32>(i));
+        writeUtf16(s, keys[i]);
+    }
+    writeU32(s, static_cast<quint32>(assets.size()));
+    for (const auto& a : assets) {
+        writeU32(s, static_cast<quint32>(a.data.size()));
+        writeU32(s, a.type);
+        writeUtf16(s, a.path);
+    }
+    for (const auto& a : assets) {
+        writeU32(s, static_cast<quint32>(a.props.size()));
+        for (const auto& p : a.props) {
+            writeU32(s, static_cast<quint32>(keys.indexOf(p.key)));
+            writeUtf16(s, p.value);
+        }
+        s.writeRawData(a.data.constData(), static_cast<int>(a.data.size()));
+    }
+    return out;
 }
 
 static QString readSmallFile(const QString& path)

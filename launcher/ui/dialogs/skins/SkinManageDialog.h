@@ -60,6 +60,7 @@ class SkinManageDialog : public QDialog, public SkinProvider {
 
    private:
     void setupCapes();
+    void setupLCECapes();
 
    private:
     MinecraftAccountPtr m_acct;

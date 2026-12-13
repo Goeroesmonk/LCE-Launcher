@@ -263,8 +263,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         }
 
         // LCE Launcher: no Java Edition, so no Java, mods, skins or modpack export
-        for (auto* action : { ui->actionViewJavaFolder, ui->actionViewCentralModsFolder, ui->actionViewSkinsFolder,
-                              ui->actionManageSkins, ui->actionExportInstance }) {
+        for (auto* action : { ui->actionViewJavaFolder, ui->actionViewCentralModsFolder, ui->actionExportInstance }) {
             action->setVisible(false);
         }
     }
@@ -691,7 +690,8 @@ void MainWindow::repopulateAccountsMenu()
     auto* accounts = APPLICATION->accounts();
     auto defaultAccount = accounts->defaultAccount();
 
-    bool canChangeSkin = defaultAccount && (defaultAccount->accountType() == AccountType::MSA) && !defaultAccount->isActive();
+    bool canChangeSkin = defaultAccount && (defaultAccount->accountType() == AccountType::MSA || defaultAccount->isLCE()) &&
+                         !defaultAccount->isActive();
     ui->actionManageSkins->setEnabled(canChangeSkin);
 
     QString activeProfileId = "";
@@ -746,6 +746,7 @@ void MainWindow::repopulateAccountsMenu()
     ui->accountsMenu->addAction(ui->actionNoDefaultAccount);
 
     ui->accountsMenu->addSeparator();
+    ui->accountsMenu->addAction(ui->actionManageSkins);
     ui->accountsMenu->addAction(ui->actionManageAccounts);
 
     accountsButtonMenu->addActions(ui->accountsMenu->actions());
@@ -1477,7 +1478,7 @@ void MainWindow::on_actionManageSkins_triggered()
 {
     auto account = APPLICATION->accounts()->defaultAccount();
 
-    if (account && (account->accountType() == AccountType::MSA) && !account->isActive()) {
+    if (account && (account->accountType() == AccountType::MSA || account->isLCE()) && !account->isActive()) {
         SkinManageDialog dialog(this, account);
         dialog.exec();
     }

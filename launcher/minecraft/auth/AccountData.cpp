@@ -322,6 +322,9 @@ bool AccountData::resumeStateFromV3(QJsonObject data)
 
     validity_ = minecraftProfile.validity;
     lceUid = data.value("lce-uid").toString();
+    lceSkin = data.value("lce-skin").toString();
+    lceSkinSlim = data.value("lce-skin-slim").toBool();
+    lceCape = data.value("lce-cape").toString();
     return true;
 }
 
@@ -343,6 +346,12 @@ QJsonObject AccountData::saveState() const
     entitlementToJSONV3(output, minecraftEntitlement);
     if (!lceUid.isEmpty())
         output["lce-uid"] = lceUid;
+    if (!lceSkin.isEmpty()) {
+        output["lce-skin"] = lceSkin;
+        output["lce-skin-slim"] = lceSkinSlim;
+    }
+    if (!lceCape.isEmpty())
+        output["lce-cape"] = lceCape;
     return output;
 }
 

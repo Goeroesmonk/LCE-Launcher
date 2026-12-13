@@ -105,6 +105,14 @@ void MinecraftAccount::setLCE(const QString& username, const QString& uid)
     emit changed();
 }
 
+void MinecraftAccount::setLCESkin(const QString& skinFile, bool slim, const QString& capeFile)
+{
+    data.lceSkin = skinFile;
+    data.lceSkinSlim = slim;
+    data.lceCape = capeFile;
+    emit changed();
+}
+
 QJsonObject MinecraftAccount::saveToJson() const
 {
     return data.saveState();
@@ -268,6 +276,9 @@ void MinecraftAccount::fillSession(AuthSessionPtr session)
     // 'legacy' or 'mojang', depending on account type
     session->user_type = typeString();
     session->lce_uid = data.lceUid;
+    session->lce_skin = data.lceSkin;
+    session->lce_skin_slim = data.lceSkinSlim;
+    session->lce_cape = data.lceCape;
     if (!session->access_token.isEmpty()) {
         session->session = "token:" + data.accessToken() + ":" + data.profileId();
     } else {
