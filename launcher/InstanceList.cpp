@@ -35,6 +35,7 @@
  */
 
 #include "InstanceList.h"
+#include "lce/LCEInstance.h"
 
 #include <QDebug>
 #include <QDir>
@@ -710,6 +711,11 @@ std::unique_ptr<MinecraftInstance> InstanceList::loadInstance(const InstanceId& 
     instanceSettings->registerSetting("InstanceType", "");
 
     const QString instType = instanceSettings->get("InstanceType").toString();
+    if (instType == LCEInstance::TypeName) {
+        auto inst = std::make_unique<LCEInstance>(m_globalSettings, std::move(instanceSettings), instanceRoot);
+        qDebug() << "Loaded LCE instance" << inst->name() << "from" << inst->instanceRoot();
+        return inst;
+    }
     if (!instType.isEmpty() && instType != "OneSix") {
         qDebug() << "Instance " << id << "has invalid type" << instType;
         return nullptr;

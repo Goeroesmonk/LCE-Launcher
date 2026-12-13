@@ -87,12 +87,20 @@ class MinecraftAccount : public QObject, public Usable {
 
     static MinecraftAccountPtr createOffline(const QString& username);
 
+    //! LCE Launcher: an offline-style account with a Legacy Console Edition UID
+    static MinecraftAccountPtr createLCE(const QString& username, const QString& uid);
+
     static MinecraftAccountPtr loadFromJsonV3(const QJsonObject& json);
 
     static QUuid uuidFromUsername(QString username);
 
     //! Saves a MinecraftAccount to a JSON object and returns it.
     QJsonObject saveToJson() const;
+
+   public: /* LCE */
+    bool isLCE() const { return !data.lceUid.isEmpty(); }
+    QString lceUid() const { return data.lceUid; }
+    void setLCE(const QString& username, const QString& uid);
 
    public: /* manipulation */
     shared_qobject_ptr<AuthFlow> login(bool useDeviceCode = false);

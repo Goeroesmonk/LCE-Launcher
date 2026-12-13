@@ -35,6 +35,7 @@
  */
 
 #include "AccountListPage.h"
+#include "lce/LCEAccountDialog.h"
 #include "ui/dialogs/skins/SkinManageDialog.h"
 #include "ui_AccountListPage.h"
 
@@ -162,6 +163,34 @@ void AccountListPage::on_actionAddOffline_triggered()
     }
 }
 
+void AccountListPage::on_actionAddLCE_triggered()
+{
+    // LCE accounts are local only (username + UID), like Emerald's; no Microsoft account needed.
+    LCEAccountDialog dialog(this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    if (const MinecraftAccountPtr account = MinecraftAccount::createLCE(dialog.username(), dialog.uid())) {
+        account->login()->start();  // completes immediately for offline-type accounts
+        m_accounts->addAccount(account);
+        if (m_accounts->count() == 1)
+            m_accounts->setDefaultAccount(account);
+    }
+}
+
+void AccountListPage::on_actionEditLCE_triggered()
+{
+    QModelIndexList selection = ui->listView->selectionModel()->selectedIndexes();
+    if (selection.isEmpty())
+        return;
+    auto account = selection.first().data(AccountList::PointerRole).value<MinecraftAccountPtr>();
+    if (!account || !account->isLCE())
+        return;
+    LCEAccountDialog dialog(this, account->profileName(), account->lceUid());
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    account->setLCE(dialog.username(), dialog.uid());  // emits changed(), which saves the list
+}
+
 void AccountListPage::on_actionRemove_triggered()
 {
     auto response = CustomMessageBox::selectable(this, tr("Remove account?"), tr("Do you really want to delete this account?"),
@@ -209,6 +238,7 @@ void AccountListPage::updateButtonStates()
     bool hasSelection = !selection.empty();
     bool accountIsReady = false;
     bool accountIsOnline = false;
+    bool accountIsLCE = false;
     bool accountCanMoveUp = false;
     bool accountCanMoveDown = false;
     if (hasSelection) {
@@ -216,12 +246,14 @@ void AccountListPage::updateButtonStates()
         MinecraftAccountPtr account = selected.data(AccountList::PointerRole).value<MinecraftAccountPtr>();
         accountIsReady = !account->isActive();
         accountIsOnline = account->accountType() != AccountType::Offline;
+        accountIsLCE = account->isLCE();
 
         accountCanMoveUp = selected.row() > 0;
         int indexOfLast = m_accounts->count() - 1;
         accountCanMoveDown = selected.row() < indexOfLast;
     }
     ui->actionRemove->setEnabled(accountIsReady);
+    ui->actionEditLCE->setEnabled(accountIsReady && accountIsLCE);
     ui->actionSetDefault->setEnabled(accountIsReady);
     ui->actionManageSkins->setEnabled(accountIsReady && accountIsOnline);
     ui->actionRefresh->setEnabled(accountIsReady && accountIsOnline);

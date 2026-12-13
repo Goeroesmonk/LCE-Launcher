@@ -52,6 +52,8 @@
    <attribute name="toolBarBreak">
     <bool>false</bool>
    </attribute>
+   <addaction name="actionAddLCE"/>
+   <addaction name="actionEditLCE"/>
    <addaction name="actionAddMicrosoft"/>
    <addaction name="actionAddOffline"/>
    <addaction name="actionRefresh"/>
@@ -82,6 +84,22 @@
    </property>
    <property name="toolTip">
     <string>Manage Skins</string>
+   </property>
+  </action>
+  <action name="actionAddLCE">
+   <property name="text">
+    <string>Add &amp;LCE</string>
+   </property>
+   <property name="toolTip">
+    <string>Add a Legacy Console Edition account (username and UID)</string>
+   </property>
+  </action>
+  <action name="actionEditLCE">
+   <property name="text">
+    <string>&amp;Edit LCE</string>
+   </property>
+   <property name="toolTip">
+    <string>Change the username or UID of the selected LCE account</string>
    </property>
   </action>
   <action name="actionAddMicrosoft">

@@ -58,6 +58,9 @@
 #include "JavaCommon.h"
 #include "launch/steps/TextPrint.h"
 #include "tasks/Task.h"
+#include "lce/LCEAccountDialog.h"
+#include "lce/LCEInstance.h"
+#include "lce/LCETasks.h"
 #include "ui/dialogs/ChooseOfflineNameDialog.h"
 
 LaunchController::LaunchController() = default;
@@ -66,6 +69,11 @@ void LaunchController::executeTask()
 {
     if (!m_instance) {
         emitFailed(tr("No instance specified!"));
+        return;
+    }
+
+    if (dynamic_cast<LCEInstance*>(m_instance)) {
+        loginLCE();
         return;
     }
 
@@ -276,6 +284,55 @@ QString LaunchController::askOfflineName(const QString& playerName, bool* ok)
     return usedname;
 }
 
+void LaunchController::loginLCE()
+{
+    auto* inst = static_cast<LCEInstance*>(m_instance);
+    auto* accounts = APPLICATION->accounts();
+
+    // Instance account -> default account -> first LCE account -> ask to add one.
+    if (!m_accountToUse) {
+        const auto idx = accounts->findAccountByProfileId(m_instance->settings()->get("InstanceAccountId").toString());
+        if (idx >= 0 && accounts->at(idx)->isLCE())
+            m_accountToUse = accounts->at(idx);
+    }
+    if (!m_accountToUse || !m_accountToUse->isLCE()) {
+        auto def = accounts->defaultAccount();
+        m_accountToUse = (def && def->isLCE()) ? def : nullptr;
+    }
+    for (int i = 0; !m_accountToUse && i < accounts->count(); i++)
+        if (accounts->at(i)->isLCE())
+            m_accountToUse = accounts->at(i);
+    if (!m_accountToUse) {
+        LCEAccountDialog dialog(m_parentWidget);
+        if (dialog.exec() != QDialog::Accepted) {
+            emitAborted();
+            return;
+        }
+        m_accountToUse = MinecraftAccount::createLCE(dialog.username(), dialog.uid());
+        m_accountToUse->login()->start();
+        accounts->addAccount(m_accountToUse);
+        if (!accounts->defaultAccount())
+            accounts->setDefaultAccount(m_accountToUse);
+    }
+
+    if (!inst->isInstalled()) {
+        auto reply = CustomMessageBox::selectable(m_parentWidget, tr("Game not installed"),
+                                                  tr("The game for \"%1\" (%2) is not installed yet. Download and install it now?").arg(inst->name(), inst->editionName()),
+                                                  QMessageBox::Question, QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes)
+                         ->exec();
+        if (reply != QMessageBox::Yes || !LCE::installWithDialog(m_parentWidget, inst)) {
+            emitAborted();
+            return;
+        }
+    }
+
+    m_actualLaunchMode = LaunchMode::Offline;
+    m_session = std::make_shared<AuthSession>();
+    m_session->launchMode = LaunchMode::Offline;
+    m_accountToUse->fillSession(m_session);
+    launchInstance();
+}
+
 void LaunchController::login()
 {
     decideAccount();
@@ -395,7 +452,9 @@ void LaunchController::launchInstance()
 
     // Prepend Online and Auth Status
     QString online_mode;
-    if (m_actualLaunchMode == LaunchMode::Normal) {
+    if (dynamic_cast<LCEInstance*>(m_instance)) {
+        online_mode = "LCE";
+    } else if (m_actualLaunchMode == LaunchMode::Normal) {
         online_mode = "online";
 
         // Prepend Server Status

@@ -40,6 +40,7 @@
 #include "StringUtils.h"
 #endif
 #include "Application.h"
+#include "lce/LCEPages.h"
 #include "ui/pages/modplatform/ModpackProviderBasePage.h"
 #include "ui/pages/modplatform/import_ftb/ImportFTBPage.h"
 #include "ui_NewInstanceDialog.h"
@@ -245,6 +246,7 @@ QList<BasePage*> NewInstanceDialog::getPages()
 
     m_importPage = new ImportPage(this);
 
+    pages.append(new LCENewInstancePage(this));
     pages.append(new CustomPage(this));
     pages.append(m_importPage);
     pages.append(new AtlPage(this));

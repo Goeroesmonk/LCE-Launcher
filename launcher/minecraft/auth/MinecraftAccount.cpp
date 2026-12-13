@@ -89,6 +89,22 @@ MinecraftAccountPtr MinecraftAccount::createOffline(const QString& username)
     return account;
 }
 
+MinecraftAccountPtr MinecraftAccount::createLCE(const QString& username, const QString& uid)
+{
+    auto account = createOffline(username);
+    account->data.lceUid = uid;
+    return account;
+}
+
+void MinecraftAccount::setLCE(const QString& username, const QString& uid)
+{
+    data.yggdrasilToken.extra["userName"] = username;
+    data.minecraftProfile.id = uuidFromUsername(username).toString(QUuid::Id128);
+    data.minecraftProfile.name = username;
+    data.lceUid = uid;
+    emit changed();
+}
+
 QJsonObject MinecraftAccount::saveToJson() const
 {
     return data.saveState();
@@ -251,6 +267,7 @@ void MinecraftAccount::fillSession(AuthSessionPtr session)
         session->uuid = uuidFromUsername(session->player_name).toString(QUuid::Id128);
     // 'legacy' or 'mojang', depending on account type
     session->user_type = typeString();
+    session->lce_uid = data.lceUid;
     if (!session->access_token.isEmpty()) {
         session->session = "token:" + data.accessToken() + ":" + data.profileId();
     } else {

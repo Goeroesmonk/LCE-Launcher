@@ -737,6 +737,22 @@ endif()
 
 ################################ COMPILE ################################
 
+# LCE Launcher: Minecraft Legacy Console Edition support
+set(LCE_SOURCES
+    lce/LCE.cpp
+    lce/LCE.h
+    lce/LCEInstance.cpp
+    lce/LCEInstance.h
+    lce/LCELaunchSteps.cpp
+    lce/LCELaunchSteps.h
+    lce/LCETasks.cpp
+    lce/LCETasks.h
+    lce/LCEPages.cpp
+    lce/LCEPages.h
+    lce/LCEAccountDialog.cpp
+    lce/LCEAccountDialog.h
+)
+
 set(LOGIC_SOURCES
     ${CORE_SOURCES}
     ${NET_SOURCES}
@@ -744,6 +760,7 @@ set(LOGIC_SOURCES
     ${UPDATE_SOURCES}
     ${NEWS_SOURCES}
     ${MINECRAFT_SOURCES}
+    ${LCE_SOURCES}
     ${SCREENSHOTS_SOURCES}
     ${TASKS_SOURCES}
     ${SETTINGS_SOURCES}

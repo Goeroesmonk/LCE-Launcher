@@ -1,0 +1,384 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "LCE.h"
+
+#include <QDataStream>
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMutex>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QPointer>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <algorithm>
+
+#include "Application.h"
+#include "BuildConfig.h"
+#include "FileSystem.h"
+#include "MMCZip.h"
+
+namespace LCE {
+
+const QList<Edition>& editions()
+{
+    static const QList<Edition> list = {
+        { "legacy_evolved", "neoLegacy", QObject::tr("Backporting newer title updates and Minigames back to LCE"),
+          "https://git.neolegacy.dev/neoStudiosLCE/neoLegacy/releases/download/latest/neoLegacyWindows64.zip", "lce_neolegacy" },
+        { "cafeberry", "Cafeberry", QObject::tr("Project aiming to faithfully backport TUs, add cross-play and more!"),
+          "https://gitea.str1k3r.xyz/cafeberry/cafeberry/releases/download/latest/LCEWindows64.zip", "lce_cafeberry" },
+        { "revelations", "Legacy Revelations", QObject::tr("QoL, performance, hardcore mode, & security features for LCE."),
+          "https://git.revela.dev/itsRevela/LCE-Revelations/releases/download/Nightly/LCE-Revelations-Client-Win64.zip",
+          "lce_revelations" },
+        { "refourj", "ReFourJ", QObject::tr("Brings the feel and functionality of the PS4 Edition natively to PC."),
+          "https://git.neolegacy.dev/ProjectLCE/Client/releases/download/latest/MinecraftPS4Edition.zip", "lce_refourj" },
+        { "legacy_nether_fork", "Hellish Ends", QObject::tr("QoL, random additions, and Nether/End/Aether overhaul (modded build)."),
+          "https://github.com/deadvoxelx/ThatModdedRepo/releases/download/nightly/LCEWindows64.zip", "lce_hellishends" },
+        { "moon_edition", "Moon Edition", QObject::tr("Galacticraft LCE port (modded build)."),
+          "https://github.com/blazin-blaze/moon-edition/releases/latest/download/moonEditionWindows64.zip", "lce_moonedition" },
+        { CustomEditionId, QObject::tr("Custom URL"),
+          QObject::tr("Any zip containing Minecraft.Client.exe. GitHub/Gitea release links get branches."), "", "lce_custom" },
+    };
+    return list;
+}
+
+const Edition* edition(const QString& id)
+{
+    for (const auto& e : editions()) {
+        if (e.id == id)
+            return &e;
+    }
+    return nullptr;
+}
+
+const QList<Server>& defaultServers()
+{
+    // Same partnership servers Emerald adds to every instance.
+    static const QList<Server> list = {
+        { "Kowhaifans Clubhouse", "lce.kowhaifan.net", 25565 },
+        { "BluerNetwork", "bluer-network.ddns.net", 25565 },
+        { "LapboardMC", "104.168.125.227", 4444 },
+    };
+    return list;
+}
+
+bool isReleaseUrl(const QString& url)
+{
+    return url.contains("/releases/download/");
+}
+
+QString resolveUrl(const QString& templateUrl, const QString& branch, const QString& stableTag)
+{
+    if (!isReleaseUrl(templateUrl))
+        return templateUrl;
+    const auto base = templateUrl.section("/releases/download/", 0, 0);
+    const auto rest = templateUrl.section("/releases/download/", 1);
+    const auto defaultTag = rest.section('/', 0, 0);
+    const auto fileName = templateUrl.section('/', -1);
+    QString tag = branch;
+    if (branch.isEmpty() || branch == "Stable")
+        tag = stableTag.isEmpty() ? defaultTag : stableTag;
+    return QString("%1/releases/download/%2/%3").arg(base, tag, fileName);
+}
+
+int compareVersions(const QString& a, const QString& b)
+{
+    // Port of Emerald's compareVersions (JS parseInt semantics).
+    auto parts = [](QString v) {
+        if (v.startsWith('v'))
+            v.remove(0, 1);
+        return v.split(QRegularExpression("[.-]"));
+    };
+    static const QRegularExpression leadingInt("^\\d+");
+    const auto p1 = parts(a), p2 = parts(b);
+    for (int i = 0; i < std::max(p1.size(), p2.size()); i++) {
+        const QString x = i < p1.size() ? p1[i] : "0";
+        const QString y = i < p2.size() ? p2[i] : "0";
+        const auto mx = leadingInt.match(x), my = leadingInt.match(y);
+        if (mx.hasMatch() && my.hasMatch()) {
+            const auto nx = mx.captured().toLongLong(), ny = my.captured().toLongLong();
+            if (nx != ny)
+                return nx < ny ? -1 : 1;
+        } else if (x != y) {
+            return x > y ? 1 : -1;
+        }
+    }
+    return 0;
+}
+
+QUrl releasesApiUrl(const QString& templateUrl)
+{
+    if (!isReleaseUrl(templateUrl))
+        return {};
+    const QUrl base(templateUrl.section("/releases/download/", 0, 0));
+    const auto parts = base.path().split('/', Qt::SkipEmptyParts);
+    if (parts.size() < 2)
+        return {};
+    if (base.host() == "github.com")
+        return QUrl(QString("https://api.github.com/repos/%1/%2/releases").arg(parts[0], parts[1]));
+    return QUrl(QString("%1://%2/api/v1/repos/%3/%4/releases").arg(base.scheme(), base.authority(), parts[0], parts[1]));
+}
+
+std::optional<BranchInfo> parseReleases(const QByteArray& json)
+{
+    QJsonParseError err;
+    const auto doc = QJsonDocument::fromJson(json, &err);
+    if (err.error != QJsonParseError::NoError || !doc.isArray())
+        return std::nullopt;
+    QStringList tags;
+    for (const auto& v : doc.array()) {
+        const auto tag = v.toObject().value("tag_name").toString();
+        if (!tag.isEmpty() && !tag.contains("server", Qt::CaseInsensitive))
+            tags << tag;
+    }
+    QStringList vtags;
+    for (const auto& t : tags)
+        if (t.startsWith('v'))
+            vtags << t;
+    std::sort(vtags.begin(), vtags.end(), [](const QString& a, const QString& b) { return compareVersions(a, b) < 0; });
+    BranchInfo info;
+    info.stableTag = vtags.isEmpty() ? QString() : vtags.last();
+    info.branches << "Stable";
+    for (const auto& t : tags)
+        if (!t.startsWith('v') && t != "Stable")
+            info.branches << t;
+    return info;
+}
+
+static QMutex s_cacheMutex;
+static QHash<QString, BranchInfo> s_cache;
+
+std::optional<BranchInfo> cachedBranches(const QString& templateUrl)
+{
+    QMutexLocker lock(&s_cacheMutex);
+    auto it = s_cache.constFind(templateUrl);
+    if (it == s_cache.constEnd())
+        return std::nullopt;
+    return *it;
+}
+
+QNetworkRequest makeRequest(const QUrl& url)
+{
+    QNetworkRequest req(url);
+    req.setHeader(QNetworkRequest::UserAgentHeader, BuildConfig.USER_AGENT);
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    req.setTransferTimeout(30000);
+    return req;
+}
+
+void fetchBranches(const QString& templateUrl, QObject* context, std::function<void(std::optional<BranchInfo>)> cb, bool refresh)
+{
+    if (!refresh) {
+        if (auto cached = cachedBranches(templateUrl)) {
+            cb(cached);
+            return;
+        }
+    }
+    const auto api = releasesApiUrl(templateUrl);
+    if (!api.isValid()) {
+        cb(std::nullopt);
+        return;
+    }
+    auto* reply = APPLICATION->network()->get(makeRequest(api));
+    QObject::connect(reply, &QNetworkReply::finished, context, [reply, templateUrl, cb] {
+        reply->deleteLater();
+        std::optional<BranchInfo> info;
+        if (reply->error() == QNetworkReply::NoError)
+            info = parseReleases(reply->readAll());
+        if (info) {
+            QMutexLocker lock(&s_cacheMutex);
+            s_cache.insert(templateUrl, *info);
+        } else {
+            qWarning() << "LCE: could not read releases for" << templateUrl << reply->errorString();
+            info = cachedBranches(templateUrl);
+        }
+        cb(info);
+    });
+}
+
+const QSet<QString>& keepOnUpdate()
+{
+    static const QSet<QString> set = [] {
+        QSet<QString> s{ "Windows64", "Windows64Media", "uid.dat", "username.txt", "settings.dat", "servers.dat", "servers.txt",
+                         "server.properties", "options.txt", "servers.db", "workshop_files.json", "screenshots", TimestampFile,
+                         "proton_prefix" };
+        for (int i = 0; i <= 10; i++)
+            s.insert(QString("profile%1.dat").arg(i));
+        return s;
+    }();
+    return set;
+}
+
+const QSet<QString>& userFiles()
+{
+    static const QSet<QString> set = [] {
+        auto s = keepOnUpdate();
+        s.remove("Windows64");
+        s.remove("Windows64Media");
+        return s;
+    }();
+    return set;
+}
+
+static bool moveEntry(const QString& from, const QString& to)
+{
+    if (QFileInfo(from).isDir()) {
+        if (QDir().rename(from, to))
+            return true;
+        if (!FS::copy(from, to)())
+            return false;
+        return QDir(from).removeRecursively();
+    }
+    if (QFile::rename(from, to))
+        return true;
+    return QFile::copy(from, to) && QFile::remove(from);
+}
+
+static QString mergeTree(const QString& src, const QString& dst, bool topLevel)
+{
+    const auto entries = QDir(src).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+    for (const auto& entry : entries) {
+        const auto target = FS::PathCombine(dst, entry.fileName());
+        const QFileInfo targetInfo(target);
+        if (topLevel && userFiles().contains(entry.fileName()) && targetInfo.exists())
+            continue;
+        if (entry.isDir()) {
+            if (targetInfo.isDir()) {
+                if (auto err = mergeTree(entry.absoluteFilePath(), target, false); !err.isEmpty())
+                    return err;
+                continue;
+            }
+            if (targetInfo.exists())
+                QFile::remove(target);
+        } else {
+            if (targetInfo.isDir())
+                QDir(target).removeRecursively();
+            else if (targetInfo.exists())
+                QFile::remove(target);
+        }
+        if (!moveEntry(entry.absoluteFilePath(), target))
+            return QObject::tr("Could not move %1 into the game folder.").arg(entry.fileName());
+    }
+    return {};
+}
+
+QString installBuild(const QString& gameDir, const QString& zipPath)
+{
+    QDir game(gameDir);
+    if (!game.mkpath("."))
+        return QObject::tr("Could not create the game folder %1.").arg(gameDir);
+
+    // Remove the old build but keep saves, settings and account files.
+    const auto zipName = QFileInfo(zipPath).fileName();
+    for (const auto& entry : game.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System)) {
+        if (keepOnUpdate().contains(entry.fileName()) || entry.fileName() == zipName)
+            continue;
+        if (entry.isDir())
+            QDir(entry.absoluteFilePath()).removeRecursively();
+        else
+            QFile::remove(entry.absoluteFilePath());
+    }
+
+    const auto staging = FS::PathCombine(gameDir, ".staging");
+    QDir(staging).removeRecursively();
+    QDir().mkpath(staging);
+    auto extracted = MMCZip::extractDir(zipPath, staging);
+    if (!extracted) {
+        QDir(staging).removeRecursively();
+        return QObject::tr("Could not extract the game archive: %1").arg(extracted.error());
+    }
+
+    // The zip may wrap the game in a folder; use the folder holding the exe.
+    QString root = staging;
+    if (!QFileInfo::exists(FS::PathCombine(staging, GameExe))) {
+        root.clear();
+        QDirIterator it(staging, { GameExe }, QDir::Files, QDirIterator::Subdirectories);
+        if (it.hasNext())
+            root = QFileInfo(it.next()).absolutePath();
+    }
+    if (root.isEmpty()) {
+        QDir(staging).removeRecursively();
+        return QObject::tr("%1 was not found in the downloaded archive.").arg(GameExe);
+    }
+    auto err = mergeTree(root, gameDir, true);
+    QDir(staging).removeRecursively();
+    return err;
+}
+
+bool writeServersDb(const QString& gameDir, const QList<Server>& servers)
+{
+    const auto path = FS::PathCombine(gameDir, "servers.db");
+    QList<Server> all;
+    QFile in(path);
+    if (in.open(QIODevice::ReadOnly)) {
+        const auto data = in.readAll();
+        in.close();
+        if (data.size() >= 12 && data.startsWith("MCSV")) {
+            QDataStream s(data);
+            s.setByteOrder(QDataStream::LittleEndian);
+            s.skipRawData(4);
+            quint32 version = 0, count = 0;
+            s >> version >> count;
+            auto readStr = [&s](QString& out) {
+                quint16 len = 0;
+                s >> len;
+                QByteArray buf(len, Qt::Uninitialized);
+                if (s.readRawData(buf.data(), len) != len)
+                    return false;
+                out = QString::fromUtf8(buf);
+                return s.status() == QDataStream::Ok;
+            };
+            for (quint32 i = 0; i < count; i++) {
+                Server srv;
+                if (!readStr(srv.ip))
+                    break;
+                s >> srv.port;
+                if (s.status() != QDataStream::Ok || !readStr(srv.name))
+                    break;
+                all << srv;
+            }
+        }
+    }
+    all << servers;
+
+    QList<Server> unique;
+    QSet<QString> seen;
+    for (const auto& srv : all) {
+        const auto key = srv.ip + ":" + QString::number(srv.port);
+        if (!seen.contains(key)) {
+            seen.insert(key);
+            unique << srv;
+        }
+    }
+
+    QByteArray out;
+    QDataStream w(&out, QIODevice::WriteOnly);
+    w.setByteOrder(QDataStream::LittleEndian);
+    w.writeRawData("MCSV", 4);
+    w << quint32(1) << quint32(unique.size());
+    for (const auto& srv : unique) {
+        const auto ip = srv.ip.toUtf8(), name = srv.name.toUtf8();
+        w << quint16(ip.size());
+        w.writeRawData(ip.constData(), ip.size());
+        w << quint16(srv.port);
+        w << quint16(name.size());
+        w.writeRawData(name.constData(), name.size());
+    }
+    QDir().mkpath(gameDir);
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    return f.write(out) == out.size();
+}
+
+QString newUid()
+{
+    return QString("0x%1").arg(QRandomGenerator::global()->generate64(), 16, 16, QChar('0')).toUpper().replace("0X", "0x");
+}
+
+}  // namespace LCE

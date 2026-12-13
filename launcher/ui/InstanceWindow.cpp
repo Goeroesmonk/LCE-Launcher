@@ -47,6 +47,8 @@
 #include "ui/widgets/PageContainer.h"
 
 #include "InstancePageProvider.h"
+#include "lce/LCEInstance.h"
+#include "lce/LCEPages.h"
 
 #include "icons/IconList.h"
 
@@ -65,7 +67,11 @@ InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent) : Q
 
     // Add page container
     {
-        auto provider = std::make_shared<InstancePageProvider>(m_instance);
+        std::shared_ptr<BasePageProvider> provider;
+        if (auto* lce = dynamic_cast<LCEInstance*>(m_instance))
+            provider = std::make_shared<LCEPageProvider>(lce);
+        else
+            provider = std::make_shared<InstancePageProvider>(m_instance);
         m_container = new PageContainer(provider.get(), "console", this);
         m_container->setParentContainer(this);
         m_container->setSaveOnPageChange(true);
@@ -146,7 +152,9 @@ InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent) : Q
 
     // add ourself as the modpack page's instance window
     {
-        static_cast<ManagedPackPage*>(m_container->getPage("managed_pack"))->setInstanceWindow(this);
+        // LCE instances have no modpack page
+        if (auto* managedPackPage = static_cast<ManagedPackPage*>(m_container->getPage("managed_pack")))
+            managedPackPage->setInstanceWindow(this);
     }
 
     show();

@@ -253,6 +253,7 @@ class MainWindow : public QMainWindow {
     QLabel* m_statusCenter = nullptr;
     QToolButton* m_changeIconButton = nullptr;
     QAction* m_instanceToolBarTopSeparator = nullptr;
+    QAction* m_actionUpdateGame = nullptr;  // LCE
     QAction* m_instanceInfoWidget = nullptr;
     QAction* m_catSeparator = nullptr;
     EditableLabel* m_nameLabel = nullptr;

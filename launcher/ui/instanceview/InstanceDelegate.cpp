@@ -87,6 +87,8 @@ void drawBadges(QPainter* painter, const QStyleOptionViewItem& option, BaseInsta
         pixmaps.append("status-running");
     } else if (instance->hasCrashed() || instance->hasVersionBroken()) {
         pixmaps.append("status-bad");
+    } else if (instance->hasUpdateAvailable()) {
+        pixmaps.append("status-yellow");
     }
 
     static const int itemSide = 24;

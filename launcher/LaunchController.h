@@ -74,6 +74,7 @@ class LaunchController : public Task {
 
    private:
     void login();
+    void loginLCE();
     void launchInstance();
     void decideAccount();
     LaunchDecision decideLaunchMode();

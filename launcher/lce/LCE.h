@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ *  LCE Launcher - Minecraft Legacy Console Edition support
+ *
+ *  Install, branch and update handling follows Emerald Legacy Launcher:
+ *   - builds are zips on GitHub/Gitea release URLs
+ *   - branches are the repository's release tags ("Stable" = newest v* tag)
+ *   - the server's Last-Modified header is stored in update_timestamp.txt and an
+ *     update is available when a HEAD request returns a different value
+ */
+#pragma once
+
+#include <QList>
+#include <QNetworkRequest>
+#include <QSet>
+#include <QString>
+#include <QStringList>
+#include <QUrl>
+#include <functional>
+#include <optional>
+
+class QObject;
+
+namespace LCE {
+
+inline const QString GameExe = QStringLiteral("Minecraft.Client.exe");
+inline const QString TimestampFile = QStringLiteral("update_timestamp.txt");
+inline const QString CustomEditionId = QStringLiteral("custom");
+
+struct Edition {
+    QString id;
+    QString name;
+    QString description;
+    QString url;
+    QString iconKey;
+};
+
+const QList<Edition>& editions();
+const Edition* edition(const QString& id);
+
+struct Server {
+    QString name;
+    QString ip;
+    quint16 port;
+};
+const QList<Server>& defaultServers();
+
+struct BranchInfo {
+    QStringList branches;  // "Stable" first, then non-version tags
+    QString stableTag;     // newest v* tag, may be empty
+};
+
+bool isReleaseUrl(const QString& url);
+QString resolveUrl(const QString& templateUrl, const QString& branch, const QString& stableTag);
+int compareVersions(const QString& a, const QString& b);
+QUrl releasesApiUrl(const QString& templateUrl);
+std::optional<BranchInfo> parseReleases(const QByteArray& json);
+
+std::optional<BranchInfo> cachedBranches(const QString& templateUrl);
+/** Fetches the release tags for a release URL (cached). cb gets nullopt on failure. */
+void fetchBranches(const QString& templateUrl, QObject* context, std::function<void(std::optional<BranchInfo>)> cb, bool refresh = false);
+
+QNetworkRequest makeRequest(const QUrl& url);
+
+// Files/folders kept when a build is updated (same list as Emerald).
+const QSet<QString>& keepOnUpdate();
+// Kept files that new builds never overwrite.
+const QSet<QString>& userFiles();
+
+/** Removes an old build (keeping saves/settings), extracts zipPath and merges it in. Returns an error or empty. */
+QString installBuild(const QString& gameDir, const QString& zipPath);
+
+/** Merges servers into servers.db (MCSV v1 format used by LCE), deduplicated by ip:port. */
+bool writeServersDb(const QString& gameDir, const QList<Server>& servers);
+
+QString newUid();
+
+}  // namespace LCE

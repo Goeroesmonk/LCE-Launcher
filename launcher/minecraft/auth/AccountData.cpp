@@ -321,6 +321,7 @@ bool AccountData::resumeStateFromV3(QJsonObject data)
     }
 
     validity_ = minecraftProfile.validity;
+    lceUid = data.value("lce-uid").toString();
     return true;
 }
 
@@ -340,6 +341,8 @@ QJsonObject AccountData::saveState() const
     tokenToJSONV3(output, yggdrasilToken, "ygg");
     profileToJSONV3(output, minecraftProfile, "profile");
     entitlementToJSONV3(output, minecraftEntitlement);
+    if (!lceUid.isEmpty())
+        output["lce-uid"] = lceUid;
     return output;
 }
 

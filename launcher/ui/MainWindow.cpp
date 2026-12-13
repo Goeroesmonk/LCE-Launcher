@@ -91,6 +91,9 @@
 #include <net/NetJob.h>
 #include <news/NewsChecker.h>
 #include <tools/BaseProfiler.h>
+#include <QTimer>
+#include "lce/LCEInstance.h"
+#include "lce/LCETasks.h"
 #include <updater/ExternalUpdater.h>
 #include "InstanceWindow.h"
 
@@ -434,6 +437,23 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     }
 
     connect(ui->actionUndoTrashInstance, &QAction::triggered, this, &MainWindow::undoTrashInstance);
+
+    // LCE: update the selected game, check all LCE instances for new builds (also once at startup, like Emerald)
+    {
+        m_actionUpdateGame = new QAction(QIcon::fromTheme("checkupdate"), tr("Update Game"), this);
+        m_actionUpdateGame->setToolTip(tr("Download the latest build of the selected LCE instance"));
+        ui->instanceToolBar->insertAction(ui->actionEditInstance, m_actionUpdateGame);
+        ui->fileMenu->insertAction(ui->actionEditInstance, m_actionUpdateGame);
+        m_actionUpdateGame->setVisible(false);
+        connect(m_actionUpdateGame, &QAction::triggered, this, [this] {
+            if (auto* lce = dynamic_cast<LCEInstance*>(m_selectedInstance))
+                LCE::installWithDialog(this, lce);
+        });
+        auto* checkGame = new QAction(QIcon::fromTheme("checkupdate"), tr("Check for &Game Updates"), this);
+        ui->helpMenu->insertAction(ui->actionCheckUpdate, checkGame);
+        connect(checkGame, &QAction::triggered, this, [this] { LCE::checkForUpdates(this, true); });
+        QTimer::singleShot(2000, this, [this] { LCE::checkForUpdates(this, false); });
+    }
 
     setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toString());
 
@@ -1768,6 +1788,11 @@ void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] co
 
         ui->actionKillInstance->setEnabled(m_selectedInstance->isRunning());
         ui->actionExportInstance->setEnabled(m_selectedInstance->canExport());
+        if (m_actionUpdateGame) {
+            const bool isLCE = dynamic_cast<LCEInstance*>(m_selectedInstance) != nullptr;
+            m_actionUpdateGame->setVisible(isLCE);
+            m_actionUpdateGame->setEnabled(isLCE && !m_selectedInstance->isRunning());
+        }
         m_nameLabel->setText(m_selectedInstance->name());
         m_statusLeft->setText(m_selectedInstance->getStatusbarDescription());
         updateStatusCenter();

@@ -116,6 +116,9 @@ struct AccountData {
     MinecraftEntitlement minecraftEntitlement;
     Validity validity_ = Validity::None;
 
+    //! LCE Launcher: UID written to uid.dat for Legacy Console Edition (empty for other accounts)
+    QString lceUid;
+
     // runtime only information (not saved with the account)
     QString internalId;
     QString errorString;

@@ -332,6 +332,8 @@ QVariant AccountList::data(const QModelIndex& index, int role) const
                             return tr("MSA", "Account type");
                         }
                         case AccountType::Offline: {
+                            if (account->isLCE())
+                                return tr("LCE", "Account type");
                             return tr("Offline", "Account type");
                         }
                     }
