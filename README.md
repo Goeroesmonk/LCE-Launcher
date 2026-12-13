@@ -16,7 +16,7 @@ LCE Launcher is built on Prism Launcher's interface but runs **only Legacy Conso
 [LCE Emerald Launcher](https://github.com/LCE-Hub/LCE-Emerald-Launcher):
 
 - **LCE instances.** *Add Instance → Legacy Console Edition* lists the same editions as Emerald
-  (neoLegacy, Cafeberry, Legacy Revelations, ReFourJ, Hellish Ends, Moon Edition) plus any custom
+  (neoLegacy, Cafeberry, Legacy Revelations, ReFourJ, Hellish Ends, Moon Edition, Todd Client) plus any custom
   zip URL. Pick a branch: *Stable* is the newest `v*` release, the other branches are the repo's release tags.
 - **Install and update like Emerald.** The build zip is downloaded (3 tries), game files are replaced while
   worlds, settings, `uid.dat`, `username.txt` and server lists are kept, and the server's `Last-Modified`
