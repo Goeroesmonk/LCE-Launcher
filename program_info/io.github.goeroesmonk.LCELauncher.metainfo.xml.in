@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop">
+  <id>@Launcher_AppID@</id>
+  <name>LCE Launcher</name>
+  <summary>Launcher for Minecraft Legacy Console Edition PC builds, based on Prism Launcher</summary>
+  <developer id="io.github.goeroesmonk">
+    <name>LCE Launcher Contributors</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <description>
+    <p>LCE Launcher is a fork of Prism Launcher that installs, updates and launches Minecraft Legacy Console Edition PC builds such as neoLegacy, Cafeberry and Legacy Revelations.</p>
+    <p>It is not endorsed by the Prism Launcher project.</p>
+  </description>
+  <launchable type="desktop-id">@Launcher_AppID@.desktop</launchable>
+  <url type="homepage">https://github.com/Goeroesmonk/LCE-Launcher</url>
+  <url type="bugtracker">https://github.com/Goeroesmonk/LCE-Launcher/issues</url>
+  <url type="vcs-browser">https://github.com/Goeroesmonk/LCE-Launcher</url>
+  <content_rating type="oars-1.1"/>
+</component>

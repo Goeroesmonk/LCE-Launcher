@@ -263,6 +263,14 @@
         <file>scalable/instances/bee.svg</file>
 
         <file>scalable/instances/prismlauncher.svg</file>
+        <file>scalable/instances/lce_neolegacy.svg</file>
+        <file>scalable/instances/lce_cafeberry.svg</file>
+        <file>scalable/instances/lce_revelations.svg</file>
+        <file>scalable/instances/lce_refourj.svg</file>
+        <file>scalable/instances/lce_hellishends.svg</file>
+        <file>scalable/instances/lce_moonedition.svg</file>
+        <file>scalable/instances/lce_custom.svg</file>
+        <file>scalable/instances/lcelauncher.svg</file>
 
         <!-- delete, tag, rename, shortcut, about, new, checkupdate and server LGPL3, Oxygen icons.-->
         <file>scalable/delete.svg</file>
