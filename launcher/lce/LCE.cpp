@@ -48,7 +48,7 @@ const QList<Edition>& editions()
           "https://drive.usercontent.google.com/download?id=1kXgqLFOisU9Umbeaage-3d_KRjujvTz2&export=download&confirm=t",
           "lce_todd" },
         { CustomEditionId, QObject::tr("Custom URL"),
-          QObject::tr("Any zip containing Minecraft.Client.exe. GitHub/Gitea release links get branches."), "", "lce_custom" },
+          QObject::tr("Any zip containing Minecraft.Client.exe. GitHub, Gitea and GitLab release links get branches."), "", "lce_custom" },
     };
     return list;
 }
@@ -73,23 +73,56 @@ const QList<Server>& defaultServers()
     return list;
 }
 
+namespace {
+// A release download link split around its tag:
+//   GitHub / Gitea / Forgejo: <base>/releases/download/<tag>/<file>
+//   GitLab:                   <base>/-/releases/<tag>/downloads/<asset path>
+struct ReleaseLink {
+    bool gitlab = false;
+    QString base;  // https://host/owner/repo (GitLab: https://host/group/subgroup/project)
+    QString tag;
+    QString rest;  // file name (GitHub/Gitea) or asset path (GitLab)
+};
+
+std::optional<ReleaseLink> splitReleaseLink(const QString& url)
+{
+    static const QString gl = "/-/releases/", glDl = "/downloads/", gh = "/releases/download/";
+    if (const int i = url.indexOf(gl); i > 0) {
+        const int j = url.indexOf(glDl, i + gl.size());
+        if (j < 0)
+            return std::nullopt;
+        ReleaseLink l{ true, url.left(i), url.mid(i + gl.size(), j - i - gl.size()), url.mid(j + glDl.size()) };
+        if (l.tag.isEmpty() || l.rest.isEmpty())
+            return std::nullopt;
+        return l;
+    }
+    if (const int i = url.indexOf(gh); i > 0) {
+        const auto after = url.mid(i + gh.size());
+        ReleaseLink l{ false, url.left(i), after.section('/', 0, 0), url.section('/', -1) };
+        if (l.tag.isEmpty() || l.rest.isEmpty() || !after.contains('/'))
+            return std::nullopt;
+        return l;
+    }
+    return std::nullopt;
+}
+}  // namespace
+
 bool isReleaseUrl(const QString& url)
 {
-    return url.contains("/releases/download/");
+    return splitReleaseLink(url).has_value();
 }
 
 QString resolveUrl(const QString& templateUrl, const QString& branch, const QString& stableTag)
 {
-    if (!isReleaseUrl(templateUrl))
+    const auto link = splitReleaseLink(templateUrl);
+    if (!link)
         return templateUrl;
-    const auto base = templateUrl.section("/releases/download/", 0, 0);
-    const auto rest = templateUrl.section("/releases/download/", 1);
-    const auto defaultTag = rest.section('/', 0, 0);
-    const auto fileName = templateUrl.section('/', -1);
     QString tag = branch;
     if (branch.isEmpty() || branch == "Stable")
-        tag = stableTag.isEmpty() ? defaultTag : stableTag;
-    return QString("%1/releases/download/%2/%3").arg(base, tag, fileName);
+        tag = stableTag.isEmpty() ? link->tag : stableTag;
+    if (link->gitlab)
+        return QString("%1/-/releases/%2/downloads/%3").arg(link->base, tag, link->rest);
+    return QString("%1/releases/download/%2/%3").arg(link->base, tag, link->rest);
 }
 
 int compareVersions(const QString& a, const QString& b)
@@ -119,12 +152,20 @@ int compareVersions(const QString& a, const QString& b)
 
 QUrl releasesApiUrl(const QString& templateUrl)
 {
-    if (!isReleaseUrl(templateUrl))
+    const auto link = splitReleaseLink(templateUrl);
+    if (!link)
         return {};
-    const QUrl base(templateUrl.section("/releases/download/", 0, 0));
-    const auto parts = base.path().split('/', Qt::SkipEmptyParts);
+    const QUrl base(link->base);
+    const auto path = base.path().mid(1);  // without the leading '/'
+    const auto parts = path.split('/', Qt::SkipEmptyParts);
     if (parts.size() < 2)
         return {};
+    if (link->gitlab) {
+        // GitLab (gitlab.com or self-hosted): projects are addressed by their URL-encoded full path
+        return QUrl::fromEncoded(QString("%1://%2/api/v4/projects/%3/releases?per_page=100")
+                                     .arg(base.scheme(), base.authority(), QString::fromLatin1(QUrl::toPercentEncoding(path)))
+                                     .toLatin1());
+    }
     if (base.host() == "github.com")
         return QUrl(QString("https://api.github.com/repos/%1/%2/releases").arg(parts[0], parts[1]));
     return QUrl(QString("%1://%2/api/v1/repos/%3/%4/releases").arg(base.scheme(), base.authority(), parts[0], parts[1]));

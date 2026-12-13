@@ -168,8 +168,9 @@ void LCEInstallTask::startBrowserDownload()
     // pass the check and download it, then pick the zip up from the Downloads folder.
     m_browserStart = QDateTime::currentDateTime().addSecs(-5);
     m_seenSizes.clear();
-    setStatus(tr("This server needs a browser check. Finish the download in your browser; "
-                 "it will be installed from your Downloads folder automatically..."));
+    setStatus(tr("This server needs a browser check, so the download was opened in your browser.\n"
+                 "When it finishes it is installed from your Downloads folder automatically. "
+                 "Press Cancel (or Skip) if you don't want to download it now."));
     setDetails(m_url);
     setProgress(0, 0);
     QDesktopServices::openUrl(QUrl(m_url));
@@ -186,7 +187,9 @@ void LCEInstallTask::pollDownloads()
     QDir dir(APPLICATION->settings()->get("DownloadsDir").toString());
     if (!dir.exists())
         dir.setPath(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
-    const auto expected = QFileInfo(QUrl(m_url).path()).completeBaseName();
+    // Match the file name from the link (browsers may add " (1)"); if the link has no .zip name, accept any new zip.
+    const QFileInfo urlFile(QUrl(m_url).path());
+    const auto expected = urlFile.suffix().compare("zip", Qt::CaseInsensitive) == 0 ? urlFile.completeBaseName() : QString();
     for (const auto& fi : dir.entryInfoList({ "*.zip" }, QDir::Files, QDir::Time)) {
         if (fi.lastModified() < m_browserStart)
             break;  // sorted newest first
@@ -375,6 +378,7 @@ bool installWithDialog(QWidget* parent, LCEInstance* inst, const QString& localZ
     }
     LCEInstallTask task(inst->gameRoot(), inst->templateUrl(), inst->branch(), localZip);
     ProgressDialog dialog(parent);
+    dialog.showSkipButton(QObject::tr("Cancel"));
     dialog.execWithTask(&task);
     if (task.wasSuccessful()) {
         inst->setUpdateAvailable(false);

@@ -57,7 +57,7 @@ LCENewInstancePage::LCENewInstancePage(NewInstanceDialog* dialog, const QString&
 
     auto* form = new QFormLayout();
     m_url = new QLineEdit(this);
-    m_url->setPlaceholderText("https://github.com/<owner>/<repo>/releases/download/<tag>/<file>.zip");
+    m_url->setPlaceholderText(tr("Link to a zip, e.g. a GitHub, Gitea or GitLab release download"));
     m_url->setReadOnly(!custom);
     m_url->setText(custom ? QString() : e->url);
     form->addRow(tr("Download URL:"), m_url);
