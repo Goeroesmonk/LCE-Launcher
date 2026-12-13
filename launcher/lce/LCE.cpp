@@ -44,6 +44,9 @@ const QList<Edition>& editions()
           "https://github.com/deadvoxelx/ThatModdedRepo/releases/download/nightly/LCEWindows64.zip", "lce_hellishends" },
         { "moon_edition", "Moon Edition", QObject::tr("Galacticraft LCE port (modded build)."),
           "https://github.com/blazin-blaze/moon-edition/releases/latest/download/moonEditionWindows64.zip", "lce_moonedition" },
+        { "todd_client", "Todd Client", QObject::tr("Fork of Legacy Revelations with a minimap, key bindings and more options."),
+          "https://drive.usercontent.google.com/download?id=1kXgqLFOisU9Umbeaage-3d_KRjujvTz2&export=download&confirm=t",
+          "lce_todd" },
         { CustomEditionId, QObject::tr("Custom URL"),
           QObject::tr("Any zip containing Minecraft.Client.exe. GitHub/Gitea release links get branches."), "", "lce_custom" },
     };
