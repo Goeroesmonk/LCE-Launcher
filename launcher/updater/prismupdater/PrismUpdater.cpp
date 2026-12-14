@@ -529,7 +529,8 @@ void PrismUpdaterApp::moveAndFinishUpdate(const QDir& target)
 
     if (fileList.isEmpty()) {
         logUpdate(tr("Manifest empty, making best guess of the directory contents of %1").arg(m_rootPath));
-        auto entries = target.entryInfoList(QDir::NoDotAndDotDot | QDir::Files | QDir::Dirs);
+        // list the new version's files (m_rootPath is the unpacked release here); the target was already emptied by the backup
+        auto entries = QDir(m_rootPath).entryInfoList(QDir::NoDotAndDotDot | QDir::Files | QDir::Dirs);
         for (const auto& entry : entries) {
             fileList.append(entry.fileName());
         }
