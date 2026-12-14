@@ -185,8 +185,8 @@ set(Launcher_LEGACY_FMLLIBS_BASE_URL "https://files.prismlauncher.org/fmllibs/" 
 
 ######## Set version numbers ########
 set(Launcher_VERSION_MAJOR 1)
-set(Launcher_VERSION_MINOR 0)
-set(Launcher_VERSION_PATCH 2)
+set(Launcher_VERSION_MINOR 1)
+set(Launcher_VERSION_PATCH 0)
 
 set(Launcher_VERSION_NAME "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}")
 set(Launcher_VERSION_NAME4 "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}.0")
@@ -200,7 +200,7 @@ set(Launcher_UPDATER_GITHUB_REPO "https://github.com/Goeroesmonk/LCE-Launcher" C
 
 # Name to help updater identify valid artifacts
 set(Launcher_BUILD_ARTIFACT "" CACHE STRING "Artifact name to help the updater identify valid artifacts.")
-# LCE Launcher: Windows release zips are named LCELauncher-<version>-Windows-x64.zip
+# MultiLCE: Windows release zips are named MultiLCE-<version>-Windows-x64.zip
 if(WIN32 AND Launcher_BUILD_ARTIFACT STREQUAL "")
     set(Launcher_BUILD_ARTIFACT "Windows-x64")
 endif()
@@ -386,7 +386,7 @@ include(ECMQtDeclareLoggingCategory)
 
 ####################################### Program Info #######################################
 
-set(Launcher_APP_BINARY_NAME "lcelauncher" CACHE STRING "Name of the Launcher binary")
+set(Launcher_APP_BINARY_NAME "multilce" CACHE STRING "Name of the Launcher binary")
 add_subdirectory(program_info)
 
 ####################################### Install layout #######################################

@@ -737,7 +737,7 @@ endif()
 
 ################################ COMPILE ################################
 
-# LCE Launcher: Minecraft Legacy Console Edition support
+# MultiLCE: Minecraft Legacy Console Edition support
 set(LCE_SOURCES
     lce/LCE.cpp
     lce/LCE.h

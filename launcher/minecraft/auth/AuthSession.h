@@ -23,9 +23,9 @@ struct AuthSession {
     QString uuid;
     // 'msa' or 'offline', depending on account type
     QString user_type;
-    // LCE Launcher: UID for Legacy Console Edition (uid.dat)
+    // MultiLCE: UID for Legacy Console Edition (uid.dat)
     QString lce_uid;
-    // LCE Launcher: skin (file in the skins folder), slim model, cape (file in skins/capes)
+    // MultiLCE: skin (file in the skins folder), slim model, cape (file in skins/capes)
     QString lce_skin;
     bool lce_skin_slim = false;
     QString lce_cape;

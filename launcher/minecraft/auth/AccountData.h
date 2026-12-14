@@ -116,9 +116,9 @@ struct AccountData {
     MinecraftEntitlement minecraftEntitlement;
     Validity validity_ = Validity::None;
 
-    //! LCE Launcher: UID written to uid.dat for Legacy Console Edition (empty for other accounts)
+    //! MultiLCE: UID written to uid.dat for Legacy Console Edition (empty for other accounts)
     QString lceUid;
-    //! LCE Launcher: skin file name in the skins folder, its model, and cape file name in skins/capes (empty = none)
+    //! MultiLCE: skin file name in the skins folder, its model, and cape file name in skins/capes (empty = none)
     QString lceSkin;
     bool lceSkinSlim = false;
     QString lceCape;

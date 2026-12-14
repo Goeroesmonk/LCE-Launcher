@@ -243,7 +243,7 @@ class BaseInstance : public QObject {
         }
     }
 
-    //! LCE Launcher: a newer game build is available (shown as a badge)
+    //! MultiLCE: a newer game build is available (shown as a badge)
     bool hasUpdateAvailable() const { return m_hasUpdate; }
     void setUpdateAvailable(bool value)
     {

@@ -271,7 +271,7 @@
         <file>scalable/instances/lce_moonedition.svg</file>
         <file>scalable/instances/lce_todd.svg</file>
         <file>scalable/instances/lce_custom.svg</file>
-        <file>scalable/instances/lcelauncher.svg</file>
+        <file>scalable/instances/multilce.svg</file>
 
         <!-- delete, tag, rename, shortcut, about, new, checkupdate and server LGPL3, Oxygen icons.-->
         <file>scalable/delete.svg</file>

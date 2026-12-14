@@ -717,7 +717,7 @@ std::unique_ptr<MinecraftInstance> InstanceList::loadInstance(const InstanceId& 
         return inst;
     }
     if (instType.isEmpty() || instType == "OneSix") {
-        qDebug() << "Skipping Java Edition instance" << id << "(LCE Launcher only runs Legacy Console Edition)";
+        qDebug() << "Skipping Java Edition instance" << id << "(MultiLCE only runs Legacy Console Edition)";
         return nullptr;
     }
     if (instType != "OneSix") {

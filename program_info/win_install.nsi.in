@@ -370,6 +370,19 @@ Section "@Launcher_DisplayName@"
 
   SectionIn RO
 
+  ; MultiLCE was called "LCE Launcher" before 1.1.0: remove that install. Its data in %APPDATA%\LCELauncher is kept;
+  ; MultiLCE offers to move it on first start.
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\LCELauncher" "QuietUninstallString"
+  ReadRegStr $1 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\LCELauncher" "InstallLocation"
+  ${If} $0 != ""
+    DetailPrint "Removing LCE Launcher (now MultiLCE)"
+    ExecWait $0
+    ${If} $1 != ""
+      Delete "$1\uninstall.exe"
+      RMDir "$1"
+    ${EndIf}
+  ${EndIf}
+
   nsExec::Exec /TIMEOUT=2000 'TaskKill /IM @Launcher_APP_BINARY_NAME@.exe /F'
 
   SetOutPath $INSTDIR
@@ -393,7 +406,7 @@ Section "@Launcher_DisplayName@"
   WriteRegStr HKCU Software\@Launcher_CommonName@ "InstallDir" "$INSTDIR"
 
 
-  ; Write the URL Handler into registry for lcelauncher://
+  ; Write the URL Handler into registry for multilce://
   WriteRegStr HKCU Software\Classes\@Launcher_APP_BINARY_NAME@ "URL Protocol" ""
   WriteRegStr HKCU Software\Classes\@Launcher_APP_BINARY_NAME@\shell\open\command "" '"$INSTDIR\@Launcher_APP_BINARY_NAME@.exe" "%1"'
 

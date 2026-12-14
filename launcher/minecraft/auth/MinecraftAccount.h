@@ -87,7 +87,7 @@ class MinecraftAccount : public QObject, public Usable {
 
     static MinecraftAccountPtr createOffline(const QString& username);
 
-    //! LCE Launcher: an offline-style account with a Legacy Console Edition UID
+    //! MultiLCE: an offline-style account with a Legacy Console Edition UID
     static MinecraftAccountPtr createLCE(const QString& username, const QString& uid);
 
     static MinecraftAccountPtr loadFromJsonV3(const QJsonObject& json);

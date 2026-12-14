@@ -1,17 +1,17 @@
 <p align="center">
-<img alt="LCE Launcher" src="/program_info/io.github.goeroesmonk.LCELauncher.svg" width="128">
+<img alt="MultiLCE" src="/program_info/io.github.goeroesmonk.MultiLCE.svg" width="128">
 </p>
 
-<h1 align="center">LCE Launcher</h1>
+<h1 align="center">MultiLCE</h1>
 
 <p align="center">
-  A launcher for <b>Minecraft: Legacy Console Edition</b> (LCE) builds, based on Prism Launcher.<br/>
+  A launcher for <b>Minecraft: Legacy Console Edition</b> (LCE) builds, based on Prism Launcher. Formerly called LCE Launcher.<br/>
   <br/>This is a <b>fork</b> of <a href="https://github.com/PrismLauncher/PrismLauncher">Prism Launcher</a> and is <b>not</b> endorsed by Prism Launcher or MultiMC.
 </p>
 
 ## What it does
 
-LCE Launcher is built on Prism Launcher's interface but runs **only Legacy Console Edition**
+MultiLCE is built on Prism Launcher's interface but runs **only Legacy Console Edition**
 (Java Edition support is removed). LCE support is modelled on the
 [LCE Emerald Launcher](https://github.com/LCE-Hub/LCE-Emerald-Launcher):
 
@@ -40,8 +40,8 @@ LCE Launcher is built on Prism Launcher's interface but runs **only Legacy Conso
 
 ## Installs next to Prism Launcher
 
-It has its own name, icon, app ID (`io.github.goeroesmonk.LCELauncher`), binary (`lcelauncher`) and data folder
-(`%APPDATA%\LCELauncher` on Windows, `~/.local/share/LCELauncher` on Linux), so it never touches a Prism install.
+It has its own name, icon, app ID (`io.github.goeroesmonk.MultiLCE`), binary (`multilce`) and data folder
+(`%APPDATA%\MultiLCE` on Windows, `~/.local/share/MultiLCE` on Linux), so it never touches a Prism install.
 
 
 ## Building

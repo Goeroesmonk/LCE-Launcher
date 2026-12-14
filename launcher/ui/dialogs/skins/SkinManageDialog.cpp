@@ -257,7 +257,7 @@ void SkinManageDialog::setupCapes()
 
 void SkinManageDialog::setupLCECapes()
 {
-    // LCE Launcher: capes are local PNG files in <skins>/capes (Legacy Console Edition loads them from the skin pack)
+    // MultiLCE: capes are local PNG files in <skins>/capes (Legacy Console Edition loads them from the skin pack)
     m_ui->capeCombo->addItem(tr("No Cape"), QVariant());
     auto capesDir = FS::PathCombine(m_list.getDir(), "capes");
     FS::ensureFolderPathExists(capesDir);
@@ -323,7 +323,7 @@ void SkinManageDialog::accept()
     auto path = skin->getPath();
 
     if (m_acct->isLCE()) {
-        // LCE Launcher: nothing to upload; the skin pack is built from these files when the game starts
+        // MultiLCE: nothing to upload; the skin pack is built from these files when the game starts
         if (!QFile::exists(path)) {
             CustomMessageBox::selectable(this, tr("Skin"), tr("Skin file does not exist!"), QMessageBox::Warning)->exec();
             reject();

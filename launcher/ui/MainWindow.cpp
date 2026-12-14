@@ -262,7 +262,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             ui->mainToolBar->addAction(ui->actionCloseWindow);
         }
 
-        // LCE Launcher: no Java Edition, so no Java, mods, skins or modpack export
+        // MultiLCE: no Java Edition, so no Java, mods, skins or modpack export
         for (auto* action : { ui->actionViewJavaFolder, ui->actionViewCentralModsFolder, ui->actionExportInstance }) {
             action->setVisible(false);
         }
@@ -985,7 +985,7 @@ void MainWindow::processURLs(QList<QUrl> urls)
                 } else {
                     CustomMessageBox::selectable(
                         this, tr("Error"),
-                        tr("Unsupported Modrinth link.\n\nLCE Launcher currently only supports modpack links such as "
+                        tr("Unsupported Modrinth link.\n\nMultiLCE currently only supports modpack links such as "
                            "modrinth://modpack/fabulously-optimized."),
                         QMessageBox::Critical)
                         ->show();

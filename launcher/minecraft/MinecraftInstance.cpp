@@ -247,7 +247,7 @@ void MinecraftInstance::loadSpecificSettings()
         auto envSetting = m_settings->registerSetting("OverrideEnv", false);
         m_settings->registerOverride(global_settings->getSetting("Env"), envSetting);
 
-        // LCE Launcher: LCEInstance derives from MinecraftInstance but keeps its own type
+        // MultiLCE: LCEInstance derives from MinecraftInstance but keeps its own type
         const auto instanceType = m_settings->get("InstanceType").toString();
         if (instanceType != "OneSix" && instanceType != "LCE") {
             m_settings->set("InstanceType", "OneSix");

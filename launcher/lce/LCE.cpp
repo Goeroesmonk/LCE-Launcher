@@ -425,7 +425,7 @@ bool writeServersDb(const QString& gameDir, const QList<Server>& servers)
 
 QString uidForUsername(const QString& username)
 {
-    const auto hash = QCryptographicHash::hash(("LCELauncher-uid:" + username.trimmed()).toUtf8(), QCryptographicHash::Sha256);
+    const auto hash = QCryptographicHash::hash(("MultiLCE-uid:" + username.trimmed()).toUtf8(), QCryptographicHash::Sha256);
     quint64 value = 0;
     for (int i = 0; i < 8; i++)
         value = (value << 8) | static_cast<quint8>(hash.at(i));

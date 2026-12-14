@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /*
- *  LCE Launcher - Minecraft Legacy Console Edition support
+ *  MultiLCE - Minecraft Legacy Console Edition support
  *
  *  Install, branch and update handling follows Emerald Legacy Launcher:
  *   - builds are zips on GitHub/Gitea release URLs

@@ -13,15 +13,15 @@
 
 # DESCRIPTION
 
-LCE Launcher is a custom launcher for Minecraft (Legacy Console Edition PC builds and Java Edition) that allows you to easily manage
+MultiLCE is a custom launcher for Minecraft (Legacy Console Edition PC builds and Java Edition) that allows you to easily manage
 multiple installations of Minecraft at once. It also allows you to easily
 install and remove mods by simply dragging and dropping.
-Here are the current features of LCE Launcher.
+Here are the current features of MultiLCE.
 
 # OPTIONS
 
 *-d, --dir*=DIRECTORY
-	Use DIRECTORY as the LCE Launcher root.
+	Use DIRECTORY as the MultiLCE root.
 
 *-l, --launch*=INSTANCE_ID
 	Launch the instance specified by INSTANCE_ID.
@@ -30,7 +30,7 @@ Here are the current features of LCE Launcher.
 	Show the configuration window of the instance specified by INSTANCE_ID.
 
 *--alive*
-	Write a small 'live.check' file after LCE Launcher starts.
+	Write a small 'live.check' file after MultiLCE starts.
 
 *-h, --help*
 	Display help text and exit.
