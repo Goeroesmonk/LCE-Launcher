@@ -751,6 +751,8 @@ set(LCE_SOURCES
     lce/LCEPages.h
     lce/LCEAccountDialog.cpp
     lce/LCEAccountDialog.h
+    lce/LCEVersionLists.cpp
+    lce/LCEVersionLists.h
 )
 
 set(LOGIC_SOURCES

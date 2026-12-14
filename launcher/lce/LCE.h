@@ -10,6 +10,9 @@
  */
 #pragma once
 
+#include <QDateTime>
+#include <QHash>
+
 #include <QList>
 #include <QNetworkRequest>
 #include <QSet>
@@ -46,10 +49,22 @@ struct Server {
 };
 const QList<Server>& defaultServers();
 
+/** One release (build) of a game: its tag and when it was published. */
+struct ReleaseBuild {
+    QString tag;
+    QDateTime published;
+};
+
 struct BranchInfo {
     QStringList branches;  // "Stable" first, then "Beta" (only when there are both), then other tags
     QString stableTag;     // newest v* tag, may be empty
     QString betaTag;       // newest b* version tag (b1.1.3), may be empty; "Stable" uses it when there is no v* tag
+    QHash<QString, QList<ReleaseBuild>> builds;  // per branch, newest first ("Stable", "Beta" or the tag itself)
+
+    /** The branch a release tag belongs to; the tag itself when it is not in a v* / b* group. */
+    QString branchOf(const QString& tag) const;
+    /** How a branch is shown: "Stable" is shown as "Beta" when there are only beta releases. */
+    QString branchLabel(const QString& branch) const;
 };
 
 bool isReleaseUrl(const QString& url);

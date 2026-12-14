@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <QTimer>
+
 #include "LoggedProcess.h"
 #include "launch/LaunchStep.h"
 #include "minecraft/auth/AuthSession.h"
@@ -31,6 +33,12 @@ class LCEGameLaunch : public LaunchStep {
     void onState(LoggedProcess::State state);
 
    private:
+    /** The game logs to logs/latest.log, not to its console: show what it adds while it runs. */
+    void pollGameLog();
+
     LoggedProcess m_process;
     bool m_mayProceed = false;
+    QTimer m_logTimer;
+    QString m_logPath;
+    qint64 m_logOffset = 0;
 };

@@ -5,6 +5,9 @@
 #include <QComboBox>
 #include <QFileDialog>
 #include <QFormLayout>
+#include <QGridLayout>
+#include <QGroupBox>
+#include <QTimer>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -20,6 +23,8 @@
 #include "lce/LCE.h"
 #include "lce/LCEInstance.h"
 #include "lce/LCETasks.h"
+#include "lce/LCEVersionLists.h"
+#include "ui/widgets/VersionSelectWidget.h"
 #include "minecraft/auth/AccountList.h"
 #include "ui/dialogs/NewInstanceDialog.h"
 #include "ui/pages/instance/LogPage.h"
@@ -27,22 +32,114 @@
 #include "ui/pages/instance/OtherLogsPage.h"
 #include "ui/pages/instance/ScreenshotsPage.h"
 
-static void fillBranches(QComboBox* box, const LCE::BranchInfo& info, const QString& current)
+// ---------------------------------------------------------------------------
+// Release picker: Prism-style version lists (branches on top, builds of the branch below)
+// ---------------------------------------------------------------------------
+LCEReleasePicker::LCEReleasePicker(QWidget* parent) : QWidget(parent)
 {
-    box->clear();
-    for (const auto& b : info.branches) {
-        QString label = b;
-        if (b == "Stable" && !info.stableTag.isEmpty())
-            label = QString("Stable (%1)").arg(info.stableTag);
-        else if (b == "Stable" && !info.betaTag.isEmpty())
-            label = QString("Beta (%1)").arg(info.betaTag);  // only beta releases: this is the newest one
-        else if (b == "Beta")
-            label = QString("Beta (%1)").arg(info.betaTag);
-        box->addItem(label, b);
-    }
-    if (box->findData(current) < 0)
-        box->addItem(current, current);
-    box->setCurrentIndex(box->findData(current));
+    m_branchList = new LCEReleaseList(LCEReleaseList::Mode::Branches, this);
+    m_buildList = new LCEReleaseList(LCEReleaseList::Mode::Builds, this);
+
+    auto* grid = new QGridLayout(this);
+    grid->setContentsMargins(0, 0, 0, 0);
+
+    m_branchView = new VersionSelectWidget(this);
+    m_branchView->setEmptyString(tr("This download link has no releases to choose from."));
+    m_branchView->setEmptyErrorString(tr("Could not load the releases."));
+    grid->addWidget(m_branchView, 0, 0);
+
+    auto* side = new QVBoxLayout();
+    auto* refresh = new QPushButton(tr("Refresh"), this);
+    side->addWidget(refresh);
+    side->addStretch(1);
+    grid->addLayout(side, 0, 1);
+
+    auto* buildBox = new QGroupBox(tr("Build"), this);
+    auto* buildLayout = new QHBoxLayout(buildBox);
+    m_buildView = new VersionSelectWidget(buildBox);
+    m_buildView->setEmptyString(tr("Pick a branch to see its builds."));
+    buildLayout->addWidget(m_buildView, 1);
+    auto* hint = new QLabel(tr("The newest build (Recommended) keeps getting updates. Pick an older build to stay on it."), buildBox);
+    hint->setWordWrap(true);
+    hint->setAlignment(Qt::AlignTop);
+    hint->setMaximumWidth(160);
+    buildLayout->addWidget(hint);
+    grid->addWidget(buildBox, 1, 0, 1, 2);
+    grid->setRowStretch(0, 3);
+    grid->setRowStretch(1, 2);
+
+    m_branchView->initialize(m_branchList);
+    m_buildView->initialize(m_buildList);
+
+    // after the releases are (re)loaded, select the branch the current value belongs to
+    connect(m_branchList, &QAbstractItemModel::modelReset, this, [this] {
+        const auto info = LCE::cachedBranches(m_url);
+        m_branchView->setCurrentVersion(info ? info->branchOf(m_value) : m_value);
+        QTimer::singleShot(0, this, [this] {
+            m_branchView->selectCurrent();
+            if (!m_branchView->selectedVersion())
+                m_branchView->selectRecommended();
+        });
+    });
+    connect(m_branchView, &VersionSelectWidget::selectedVersionChanged, this, &LCEReleasePicker::branchSelected);
+    connect(m_buildView, &VersionSelectWidget::selectedVersionChanged, this, &LCEReleasePicker::buildSelected);
+    connect(refresh, &QPushButton::clicked, this, [this] { load(true); });
+}
+
+void LCEReleasePicker::setUrl(const QString& url, const QString& value)
+{
+    m_value = value.isEmpty() ? "Stable" : value;
+    const bool changed = url != m_url;
+    m_url = url;
+    m_branchList->setUrl(url);
+    m_buildList->setUrl(url);
+    if (changed)
+        load(false);
+}
+
+void LCEReleasePicker::load(bool force)
+{
+    m_branchView->loadList(force);
+}
+
+void LCEReleasePicker::branchSelected(BaseVersion::Ptr version)
+{
+    if (!version)
+        return;
+    const auto branch = version->descriptor();
+    m_buildList->setBranch(branch);
+    m_buildList->setInfo(LCE::cachedBranches(m_url));
+    // keep a pinned build when it is in this branch, otherwise follow the newest
+    const auto info = LCE::cachedBranches(m_url);
+    const bool pinnedHere = info && m_value != branch && info->branchOf(m_value) == branch;
+    QTimer::singleShot(0, this, [this, pinnedHere] {
+        if (pinnedHere) {
+            m_buildView->setCurrentVersion(m_value);
+            m_buildView->selectCurrent();
+        }
+        if (!m_buildView->selectedVersion() || !pinnedHere)
+            m_buildView->selectRecommended();
+    });
+}
+
+void LCEReleasePicker::buildSelected(BaseVersion::Ptr version)
+{
+    auto build = std::dynamic_pointer_cast<LCEReleaseVersion>(version);
+    auto branch = m_branchView->selectedVersion();
+    if (!build || !branch)
+        return;
+    // the newest build follows the branch; an older one is pinned by its tag
+    const auto value = build->recommended() ? branch->descriptor() : build->descriptor();
+    if (value == m_value)
+        return;
+    m_value = value;
+    emit valueChanged(value);
+}
+
+QString LCEReleasePicker::label(const QString& value) const
+{
+    const auto info = LCE::cachedBranches(m_url);
+    return info ? info->branchLabel(value) : value;
 }
 
 // ---------------------------------------------------------------------------
@@ -67,23 +164,15 @@ LCENewInstancePage::LCENewInstancePage(NewInstanceDialog* dialog, const QString&
     m_url->setReadOnly(!custom);
     m_url->setText(custom ? QString() : e->url);
     form->addRow(tr("Download URL:"), m_url);
-    auto* branchRow = new QHBoxLayout();
-    m_branch = new QComboBox(this);
-    m_refresh = new QPushButton(tr("Refresh"), this);
-    branchRow->addWidget(m_branch, 1);
-    branchRow->addWidget(m_refresh);
-    form->addRow(tr("Branch:"), branchRow);
     layout->addLayout(form);
-    layout->addStretch(1);
-
-    m_branch->addItem("Stable", "Stable");
+    m_picker = new LCEReleasePicker(this);
+    layout->addWidget(m_picker, 1);
 
     connect(m_url, &QLineEdit::editingFinished, this, [this] {
-        refreshBranches(false);
+        m_picker->setUrl(templateUrl(), m_picker->value());
         suggest();
     });
-    connect(m_branch, &QComboBox::currentIndexChanged, this, &LCENewInstancePage::suggest);
-    connect(m_refresh, &QPushButton::clicked, this, [this] { refreshBranches(true); });
+    connect(m_picker, &LCEReleasePicker::valueChanged, this, &LCENewInstancePage::suggest);
 }
 
 QString LCENewInstancePage::displayName() const
@@ -102,7 +191,7 @@ void LCENewInstancePage::openedImpl()
 {
     if (!m_branchesLoaded) {
         m_branchesLoaded = true;
-        refreshBranches(false);
+        m_picker->setUrl(templateUrl(), "Stable");
     }
     suggest();
 }
@@ -110,27 +199,6 @@ void LCENewInstancePage::openedImpl()
 QString LCENewInstancePage::templateUrl() const
 {
     return m_url->text().trimmed();
-}
-
-void LCENewInstancePage::refreshBranches(bool force)
-{
-    const auto url = templateUrl();
-    if (!LCE::isReleaseUrl(url))
-        return;
-    m_refresh->setEnabled(false);
-    LCE::fetchBranches(
-        url, this,
-        [this, url](std::optional<LCE::BranchInfo> info) {
-            m_refresh->setEnabled(true);
-            if (!info || url != templateUrl())
-                return;
-            const auto current = m_branch->currentData().toString();
-            m_branch->blockSignals(true);
-            fillBranches(m_branch, *info, current.isEmpty() ? "Stable" : current);
-            m_branch->blockSignals(false);
-            suggest();
-        },
-        force);
 }
 
 void LCENewInstancePage::suggest()
@@ -143,9 +211,10 @@ void LCENewInstancePage::suggest()
         m_dialog->setSuggestedPack();
         return;
     }
-    const auto branch = m_branch->currentData().toString().isEmpty() ? "Stable" : m_branch->currentData().toString();
+    const auto branch = m_picker->value();
     const auto name = custom ? tr("LCE") : e->name;
-    m_dialog->setSuggestedPack(branch == "Stable" ? name : QString("%1 (%2)").arg(name, branch),
+    const auto label = m_picker->label(branch);
+    m_dialog->setSuggestedPack(branch == "Stable" ? name : QString("%1 (%2)").arg(name, label),
                                new LCECreationTask(e->id, branch, custom ? templateUrl() : QString()));
     m_dialog->setSuggestedIcon(e->iconKey);
 }
@@ -159,11 +228,7 @@ LCEVersionPage::LCEVersionPage(LCEInstance* inst, QWidget* parent) : QWidget(par
     auto* form = new QFormLayout();
     m_edition = new QLabel(this);
     m_url = new QLineEdit(this);
-    m_branch = new QComboBox(this);
-    auto* refreshBranches = new QPushButton(tr("Refresh"), this);
-    auto* branchRow = new QHBoxLayout();
-    branchRow->addWidget(m_branch, 1);
-    branchRow->addWidget(refreshBranches);
+    m_picker = new LCEReleasePicker(this);
     m_resolved = new QLabel(this);
     m_resolved->setWordWrap(true);
     m_resolved->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -171,11 +236,11 @@ LCEVersionPage::LCEVersionPage(LCEInstance* inst, QWidget* parent) : QWidget(par
     m_stamp = new QLabel(this);
     form->addRow(tr("Edition:"), m_edition);
     form->addRow(tr("Download URL:"), m_url);
-    form->addRow(tr("Branch:"), branchRow);
     form->addRow(tr("Resolved URL:"), m_resolved);
     form->addRow(tr("Status:"), m_state);
     form->addRow(tr("Build date:"), m_stamp);
     layout->addLayout(form);
+    layout->addWidget(m_picker, 1);
 
     auto* buttons = new QHBoxLayout();
     m_install = new QPushButton(this);
@@ -191,12 +256,10 @@ LCEVersionPage::LCEVersionPage(LCEInstance* inst, QWidget* parent) : QWidget(par
     auto* hint = new QLabel(tr("Updating keeps your worlds, settings, uid.dat and server list."), this);
     hint->setWordWrap(true);
     layout->addWidget(hint);
-    layout->addStretch(1);
 
-    connect(refreshBranches, &QPushButton::clicked, this, [this] { loadBranches(true); });
-    connect(m_branch, &QComboBox::activated, this, [this] {
+    connect(m_picker, &LCEReleasePicker::valueChanged, this, [this](const QString& value) {
         if (m_inst)
-            m_inst->setBranch(m_branch->currentData().toString());
+            m_inst->setBranch(value);
         refresh();
     });
     connect(m_url, &QLineEdit::editingFinished, this, [this] {
@@ -249,24 +312,10 @@ void LCEVersionPage::openedImpl()
     refresh();
 }
 
-void LCEVersionPage::loadBranches(bool force)
+void LCEVersionPage::loadBranches(bool)
 {
-    if (!m_inst)
-        return;
-    const auto current = m_inst->branch();
-    m_branch->clear();
-    m_branch->addItem(current, current);
-    const auto tmpl = m_inst->templateUrl();
-    if (!LCE::isReleaseUrl(tmpl))
-        return;
-    LCE::fetchBranches(
-        tmpl, this,
-        [this](std::optional<LCE::BranchInfo> info) {
-            if (info && m_inst)
-                fillBranches(m_branch, *info, m_inst->branch());
-            refresh();
-        },
-        force);
+    if (m_inst)
+        m_picker->setUrl(m_inst->templateUrl(), m_inst->branch());
 }
 
 void LCEVersionPage::refresh()
@@ -389,6 +438,7 @@ QList<BasePage*> LCEPageProvider::getPages()
 {
     QList<BasePage*> values;
     values.append(new LogPage(m_inst));
+    values.append(new OtherLogsPage("logs", tr("Other Logs"), "Other-Logs", m_inst));
     values.append(new LCEVersionPage(m_inst));
     values.append(new LCESettingsPage(m_inst));
     values.append(new NotesPage(m_inst));

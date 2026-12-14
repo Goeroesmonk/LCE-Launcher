@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "LCELaunchSteps.h"
+#include <QRegularExpression>
+#include <QFileInfo>
 
 #include <QFile>
 #include <QImage>
@@ -81,6 +83,59 @@ LCEGameLaunch::LCEGameLaunch(LaunchTask* parent) : LaunchStep(parent)
 {
     connect(&m_process, &LoggedProcess::log, this, &LCEGameLaunch::logLines);
     connect(&m_process, &LoggedProcess::stateChanged, this, &LCEGameLaunch::onState);
+    m_logTimer.setInterval(500);
+    connect(&m_logTimer, &QTimer::timeout, this, &LCEGameLaunch::pollGameLog);
+}
+
+void LCEGameLaunch::pollGameLog()
+{
+    QFile file(m_logPath);
+    if (m_logPath.isEmpty() || !file.exists())
+        return;
+    if (file.size() < m_logOffset)  // the game started a new latest.log (the old one was archived)
+        m_logOffset = 0;
+    if (file.size() == m_logOffset || !file.open(QIODevice::ReadOnly))
+        return;
+    file.seek(m_logOffset);
+    const auto data = file.readAll();
+    const auto end = data.lastIndexOf('\n');
+    if (end < 0)
+        return;  // wait for the rest of the line
+    m_logOffset += end + 1;
+
+    // "[15:53:45] [Render thread/INFO]: text": use the level in the second bracket
+    static const QRegularExpression levelRe("^\\[[^\\]]*\\] \\[[^\\]]*/([A-Za-z]+)\\]");
+    QStringList batch;
+    MessageLevel batchLevel = MessageLevel::Message;
+    auto flush = [&] {
+        if (!batch.isEmpty())
+            emit logLines(batch, batchLevel);
+        batch.clear();
+    };
+    for (auto line : QString::fromUtf8(data.left(end)).split('\n')) {
+        if (line.endsWith('\r'))
+            line.chop(1);
+        MessageLevel level = MessageLevel::Message;
+        const auto m = levelRe.match(line);
+        if (m.hasMatch()) {
+            const auto name = m.captured(1).toUpper();
+            if (name == "INFO")
+                level = MessageLevel::Info;
+            else if (name == "WARN" || name == "WARNING")
+                level = MessageLevel::Warning;
+            else if (name == "ERROR")
+                level = MessageLevel::Error;
+            else if (name == "FATAL")
+                level = MessageLevel::Fatal;
+            else if (name == "DEBUG")
+                level = MessageLevel::Debug;
+        }
+        if (level != batchLevel)
+            flush();
+        batchLevel = level;
+        batch << line;
+    }
+    flush();
 }
 
 void LCEGameLaunch::executeTask()
@@ -126,11 +181,15 @@ void LCEGameLaunch::onState(LoggedProcess::State state)
         }
         case LoggedProcess::Aborted:
         case LoggedProcess::Crashed:
+            m_logTimer.stop();
+            pollGameLog();
             m_parent->setPid(-1);
             m_parent->instance()->setMinecraftRunning(false);
             emitFailed(tr("Game crashed."));
             return;
         case LoggedProcess::Finished: {
+            m_logTimer.stop();
+            pollGameLog();  // the last lines
             if (m_parent->instance()->settings()->get("CloseAfterLaunch").toBool())
                 APPLICATION->showMainWindow();
             m_parent->setPid(-1);
@@ -144,6 +203,13 @@ void LCEGameLaunch::onState(LoggedProcess::State state)
         }
         case LoggedProcess::Running:
             emit logLine(QString("Game process ID: %1\n\n").arg(m_process.processId()), MessageLevel::Launcher);
+            if (auto* inst = dynamic_cast<LCEInstance*>(m_parent->instance())) {
+                m_logPath = FS::PathCombine(inst->gameRoot(), "logs", "latest.log");
+                // skip the previous run's log; a new latest.log is noticed because it is smaller
+                m_logOffset = QFileInfo(m_logPath).size();
+                emit logLine(tr("Showing the game's log (%1):\n").arg(m_logPath), MessageLevel::Launcher);
+                m_logTimer.start();
+            }
             m_parent->setPid(m_process.processId());
             m_mayProceed = true;
             emit readyForLaunch();

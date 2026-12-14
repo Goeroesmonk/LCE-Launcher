@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "FileSystem.h"
 #include "minecraft/MinecraftInstance.h"
 
 /**
@@ -32,7 +33,7 @@ class LCEInstance : public MinecraftInstance {
     QStringList extraArguments() override;
     QStringList verboseDescription(AuthSessionPtr session, MinecraftTarget::Ptr targetToJoin) override;
     QMap<QString, QString> getVariables() override;
-    QStringList getLogFileSearchPaths() override { return { gameRoot() }; }
+    QStringList getLogFileSearchPaths() override { return { FS::PathCombine(gameRoot(), "logs"), gameRoot() }; }
     QString getStatusbarDescription() override;
 
     // LCE specifics
