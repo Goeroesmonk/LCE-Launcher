@@ -98,4 +98,14 @@ QString emeraldDataDir();
 /** UIDs used by Emerald instances, newest first, one entry per distinct UID. */
 QList<EmeraldProfile> findEmeraldProfiles();
 
+/** A game installed by LCE Emerald Launcher (one of its editions or a custom one). */
+struct EmeraldInstance {
+    QString name;       // Emerald's name for it ("neoLegacy", or the custom edition's name)
+    QString editionId;  // our edition id, or CustomEditionId
+    QString url;        // download link for custom editions (empty if unknown)
+    QString gameDir;    // folder holding Minecraft.Client.exe
+};
+/** Emerald's installed games: its instances folder plus custom editions that point at a local folder. */
+QList<EmeraldInstance> findEmeraldInstances();
+
 }  // namespace LCE

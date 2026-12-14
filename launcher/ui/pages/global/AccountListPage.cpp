@@ -45,9 +45,7 @@
 
 #include <QDebug>
 
-#include "ui/dialogs/ChooseOfflineNameDialog.h"
 #include "ui/dialogs/CustomMessageBox.h"
-#include "ui/dialogs/MSALoginDialog.h"
 
 #include "Application.h"
 
@@ -84,10 +82,9 @@ AccountListPage::AccountListPage(QWidget* parent) : QMainWindow(parent), ui(new 
 
     updateButtonStates();
 
-    // MultiLCE: only LCE accounts (username + UID); no Microsoft or Java offline accounts
-    for (auto* action : { ui->actionAddMicrosoft, ui->actionAddOffline, ui->actionRefresh }) {
-        action->setVisible(false);
-    }
+    // MultiLCE: every account is an LCE account (username + UID), so Prism's Type and Status columns say nothing
+    ui->listView->hideColumn(AccountList::VListColumns::TypeColumn);
+    ui->listView->hideColumn(AccountList::VListColumns::StatusColumn);
 }
 
 AccountListPage::~AccountListPage()
@@ -125,41 +122,6 @@ QMenu* AccountListPage::createPopupMenu()
 void AccountListPage::listChanged()
 {
     updateButtonStates();
-}
-
-void AccountListPage::on_actionAddMicrosoft_triggered()
-{
-    auto account = MSALoginDialog::newAccount(this);
-    if (account) {
-        m_accounts->addAccount(account);
-        if (m_accounts->count() == 1) {
-            m_accounts->setDefaultAccount(account);
-        }
-    }
-}
-
-void AccountListPage::on_actionAddOffline_triggered()
-{
-    if (!m_accounts->anyAccountIsValid()) {
-        QMessageBox::warning(this, tr("Error"),
-                             tr("You must add a Microsoft account that owns Minecraft before you can add an offline account."
-                                "<br><br>"
-                                "If you have lost your account you can contact Microsoft for support."));
-        return;
-    }
-
-    ChooseOfflineNameDialog dialog(tr("Please enter your desired username to add your offline account."), this);
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-
-    if (const MinecraftAccountPtr account = MinecraftAccount::createOffline(dialog.getUsername())) {
-        account->login()->start();  // The task will complete here.
-        m_accounts->addAccount(account);
-        if (m_accounts->count() == 1) {
-            m_accounts->setDefaultAccount(account);
-        }
-    }
 }
 
 void AccountListPage::on_actionAddLCE_triggered()
@@ -205,16 +167,6 @@ void AccountListPage::on_actionRemove_triggered()
     }
 }
 
-void AccountListPage::on_actionRefresh_triggered()
-{
-    QModelIndexList selection = ui->listView->selectionModel()->selectedIndexes();
-    if (selection.size() > 0) {
-        QModelIndex selected = selection.first();
-        MinecraftAccountPtr account = selected.data(AccountList::PointerRole).value<MinecraftAccountPtr>();
-        m_accounts->requestRefresh(account->internalId());
-    }
-}
-
 void AccountListPage::on_actionSetDefault_triggered()
 {
     QModelIndexList selection = ui->listView->selectionModel()->selectedIndexes();
@@ -255,7 +207,6 @@ void AccountListPage::updateButtonStates()
     ui->actionEditLCE->setEnabled(accountIsReady && accountIsLCE);
     ui->actionSetDefault->setEnabled(accountIsReady);
     ui->actionManageSkins->setEnabled(accountIsReady && (accountIsOnline || accountIsLCE));
-    ui->actionRefresh->setEnabled(accountIsReady && accountIsOnline);
 
     if (m_accounts->defaultAccount().get() == nullptr) {
         ui->actionNoDefault->setEnabled(false);
@@ -266,7 +217,6 @@ void AccountListPage::updateButtonStates()
     }
     ui->actionMoveUp->setEnabled(accountCanMoveUp);
     ui->actionMoveDown->setEnabled(accountCanMoveDown);
-    ui->listView->resizeColumnToContents(3);
 }
 
 void AccountListPage::on_actionManageSkins_triggered()

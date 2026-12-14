@@ -2,6 +2,11 @@
 #include "LCETasks.h"
 
 #include <QDesktopServices>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QLabel>
+#include <QListWidget>
+#include <QVBoxLayout>
 #include <QDir>
 #include <QStandardPaths>
 #include <QFileInfo>
@@ -15,6 +20,8 @@
 #include "settings/SettingsObject.h"
 #include "FileSystem.h"
 #include "InstanceList.h"
+#include "icons/IconList.h"
+#include "ui/themes/ThemeManager.h"
 #include "lce/LCE.h"
 #include "lce/LCEInstance.h"
 #include "settings/INISettingsObject.h"
@@ -345,6 +352,38 @@ void LCECreationTask::executeTask()
     m_install->start();
 }
 
+// ---------------------------------------------------------------------------
+// LCEImportTask
+// ---------------------------------------------------------------------------
+void LCEImportTask::executeTask()
+{
+    setStatus(tr("Creating instance"));
+    {
+        LCEInstance inst(m_globalSettings, std::make_unique<INISettingsObject>(FS::PathCombine(m_stagingPath, "instance.cfg")),
+                         m_stagingPath);
+        SettingsObject::Lock lock(inst.settings());
+        inst.settings()->set("InstanceType", LCEInstance::TypeName);
+        inst.settings()->set("LCEEdition", m_edition);
+        inst.settings()->set("LCEBranch", "Stable");
+        if (m_edition == LCE::CustomEditionId)
+            inst.settings()->set("LCEUrl", m_url);
+        inst.setName(name());
+        inst.setIconKey(m_instIcon);
+    }
+    setStatus(tr("Copying the game from LCE Emerald Launcher..."));
+    setDetails(m_source);
+    setProgress(0, 0);
+    connect(&m_copy, &QFutureWatcher<bool>::finished, this, [this] {
+        if (m_copy.result())
+            emitSucceeded();
+        else
+            emitFailed(tr("Could not copy %1").arg(m_source));
+    });
+    const auto src = m_source;
+    const auto dst = FS::PathCombine(m_stagingPath, "game");
+    m_copy.setFuture(QtConcurrent::run([src, dst] { return bool(FS::copy(src, dst)()); }));
+}
+
 bool LCECreationTask::abort()
 {
     // "Skip": keep the instance, stop downloading.
@@ -366,6 +405,163 @@ QList<LCEInstance*> allInstances()
         if (auto* inst = dynamic_cast<LCEInstance*>(list->at(i)))
             out << inst;
     return out;
+}
+
+void offerEmeraldImport(QWidget* parent, bool firstStart)
+{
+    auto settings = APPLICATION->settings();
+    if (!settings->contains("LCEEmeraldImportOffered"))
+        settings->registerSetting("LCEEmeraldImportOffered", false);
+    if (firstStart) {
+        if (settings->get("LCEEmeraldImportOffered").toBool())
+            return;
+        settings->set("LCEEmeraldImportOffered", true);  // ask only once
+    }
+
+    const auto games = findEmeraldInstances();
+    if (games.isEmpty()) {
+        if (!firstStart)
+            QMessageBox::information(parent, QObject::tr("Import from LCE Emerald Launcher"),
+                                     QObject::tr("No games installed by LCE Emerald Launcher were found."));
+        return;
+    }
+
+    QDialog dialog(parent);
+    dialog.setWindowTitle(QObject::tr("Import from LCE Emerald Launcher"));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* text = new QLabel(QObject::tr("LCE Emerald Launcher has these games installed. Import them as instances?\n"
+                                        "Game files, worlds and settings are copied; Emerald keeps its own copy."),
+                            &dialog);
+    text->setWordWrap(true);
+    layout->addWidget(text);
+    auto* list = new QListWidget(&dialog);
+    for (const auto& g : games) {
+        const auto* e = edition(g.editionId);
+        auto* item = new QListWidgetItem(APPLICATION->icons()->getIcon(e ? e->iconKey : "lce_custom"),
+                                         g.editionId == CustomEditionId ? QObject::tr("%1 (custom)").arg(g.name) : g.name, list);
+        item->setToolTip(g.gameDir);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Checked);
+    }
+    layout->addWidget(list);
+    auto* buttons = new QDialogButtonBox(&dialog);
+    buttons->addButton(QObject::tr("Import"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(firstStart ? QObject::tr("Not now") : QObject::tr("Cancel"), QDialogButtonBox::RejectRole);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    dialog.resize(460, 340);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+
+    QStringList failed;
+    for (int i = 0; i < games.size(); i++) {
+        if (list->item(i)->checkState() != Qt::Checked)
+            continue;
+        const auto& g = games.at(i);
+        const auto* e = edition(g.editionId);
+        auto* raw = new LCEImportTask(g.editionId, g.url, g.gameDir);
+        raw->setName(g.name);
+        raw->setIcon(e ? e->iconKey : "lce_custom");
+        unique_qobject_ptr<Task> task(APPLICATION->instances()->wrapInstanceTask(raw));
+        ProgressDialog progress(parent);
+        progress.execWithTask(task.get());
+        if (!task->wasSuccessful())
+            failed << QString("%1: %2").arg(g.name, task->failReason());
+    }
+    if (!failed.isEmpty())
+        QMessageBox::warning(parent, QObject::tr("Import from LCE Emerald Launcher"),
+                             QObject::tr("Some games could not be imported:\n\n%1").arg(failed.join('\n')));
+}
+
+void offerLauncherThemeImport(QWidget* parent, bool firstStart)
+{
+    auto settings = APPLICATION->settings();
+    if (!settings->contains("LCEThemeImportOffered"))
+        settings->registerSetting("LCEThemeImportOffered", false);
+    if (firstStart) {
+        if (settings->get("LCEThemeImportOffered").toBool())
+            return;
+        settings->set("LCEThemeImportOffered", true);  // ask only once
+    }
+
+    // MultiMC and the launchers forked from it keep these in the same folders of their data directory
+    const auto appData = FS::PathCombine(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), "../..");
+    const QList<QPair<QString, QString>> launchers = {
+        { "PrismLauncher", "Prism Launcher" }, { "PolyMC", "PolyMC" },           { "multimc", "MultiMC" },
+        { "FjordLauncher", "Fjord Launcher" }, { "ElyPrismLauncher", "ElyPrism" }, { "ShatteredPrism", "Shattered Prism" },
+    };
+    const QList<QPair<QString, QString>> kinds = {
+        { "themes", QObject::tr("theme") }, { "catpacks", QObject::tr("cat pack") }, { "iconthemes", QObject::tr("icon pack") },
+    };
+    struct Item {
+        QString source, folder, label;
+    };
+    QList<Item> items;
+    QSet<QString> seen;
+    for (const auto& [dirName, launcherName] : launchers) {
+        const auto root = QDir::cleanPath(FS::PathCombine(appData, dirName));
+        if (!QFileInfo(root).isDir() || QDir(root) == QDir::current())
+            continue;
+        for (const auto& [folder, kindName] : kinds) {
+            for (const auto& entry : QDir(FS::PathCombine(root, folder)).entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot)) {
+                const auto key = folder + "/" + entry.fileName().toLower();
+                if (seen.contains(key) || QFileInfo::exists(FS::PathCombine(folder, entry.fileName())) ||
+                    entry.fileName().compare("Thumbs.db", Qt::CaseInsensitive) == 0)
+                    continue;
+                seen.insert(key);
+                items.append({ entry.filePath(), folder,
+                               QObject::tr("%1 (%2, from %3)").arg(entry.fileName(), kindName, launcherName) });
+            }
+        }
+    }
+    if (items.isEmpty()) {
+        if (!firstStart)
+            QMessageBox::information(parent, QObject::tr("Import themes"),
+                                     QObject::tr("No new themes, cat packs or icon packs were found in MultiMC or its forks."));
+        return;
+    }
+
+    QDialog dialog(parent);
+    dialog.setWindowTitle(QObject::tr("Import themes"));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* text = new QLabel(QObject::tr("These themes, cat packs and icon packs were found in other launchers. Copy them to MultiLCE?"),
+                            &dialog);
+    text->setWordWrap(true);
+    layout->addWidget(text);
+    auto* list = new QListWidget(&dialog);
+    for (const auto& i : items) {
+        auto* item = new QListWidgetItem(i.label, list);
+        item->setToolTip(i.source);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Checked);
+    }
+    layout->addWidget(list);
+    auto* buttons = new QDialogButtonBox(&dialog);
+    buttons->addButton(QObject::tr("Import"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(firstStart ? QObject::tr("Not now") : QObject::tr("Cancel"), QDialogButtonBox::RejectRole);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    dialog.resize(460, 300);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+
+    QStringList failed;
+    for (int i = 0; i < items.size(); i++) {
+        if (list->item(i)->checkState() != Qt::Checked)
+            continue;
+        const auto& it = items.at(i);
+        QDir().mkpath(it.folder);
+        const auto dst = FS::PathCombine(it.folder, QFileInfo(it.source).fileName());
+        const bool ok = QFileInfo(it.source).isDir() ? bool(FS::copy(it.source, dst)()) : QFile::copy(it.source, dst);
+        if (!ok)
+            failed << it.label;
+    }
+    APPLICATION->themeManager()->refresh();
+    if (!failed.isEmpty())
+        QMessageBox::warning(parent, QObject::tr("Import themes"),
+                             QObject::tr("Could not copy:\n\n%1").arg(failed.join('\n')));
 }
 
 bool installWithDialog(QWidget* parent, LCEInstance* inst, const QString& localZip)

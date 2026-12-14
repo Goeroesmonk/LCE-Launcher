@@ -45,7 +45,7 @@ const QList<Edition>& editions()
         { "moon_edition", "Moon Edition", QObject::tr("Galacticraft LCE port (modded build)."),
           "https://github.com/blazin-blaze/moon-edition/releases/latest/download/moonEditionWindows64.zip", "lce_moonedition" },
         { "todd_client", "Todd Client", QObject::tr("Fork of Legacy Revelations with a minimap, key bindings and more options."),
-          "https://drive.usercontent.google.com/download?id=1kXgqLFOisU9Umbeaage-3d_KRjujvTz2&export=download&confirm=t",
+          "https://gitea.theepot.org/goeroesmonk/todd-client/releases/download/beta/Toddclient.zip",
           "lce_todd" },
         { CustomEditionId, QObject::tr("Custom URL"),
           QObject::tr("Any zip containing Minecraft.Client.exe. GitHub, Gitea and GitLab release links get branches."), "", "lce_custom" },
@@ -599,6 +599,71 @@ QList<EmeraldProfile> findEmeraldProfiles()
         if (name.isEmpty())
             name = readSmallFile(FS::PathCombine(dir.filePath(), "username.txt"));
         out.append({ name, uid, dir.fileName() });
+    }
+    return out;
+}
+
+static QString pickEmeraldUrl(const QString& text)
+{
+    // custom editions may hold several links separated by spaces; prefer the one that looks like the download
+    QStringList links;
+    for (const auto& part : text.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts))
+        if (part.startsWith("http://") || part.startsWith("https://"))
+            links << part;
+    for (const auto& l : links)
+        if (l.contains(".zip", Qt::CaseInsensitive) || l.contains("/download", Qt::CaseInsensitive))
+            return l;
+    return links.isEmpty() ? QString() : links.last();
+}
+
+QList<EmeraldInstance> findEmeraldInstances()
+{
+    QList<EmeraldInstance> out;
+    const auto root = emeraldDataDir();
+    if (root.isEmpty())
+        return out;
+
+    struct Custom {
+        QString name, url, path;
+    };
+    QHash<QString, Custom> customs;
+    QStringList customOrder;
+    {
+        QFile f(FS::PathCombine(root, "emerald_legacy_config.json"));
+        if (f.open(QIODevice::ReadOnly)) {
+            for (const auto& v : QJsonDocument::fromJson(f.readAll()).object().value("customEditions").toArray()) {
+                const auto o = v.toObject();
+                const auto id = o.value("id").toString();
+                if (id.isEmpty())
+                    continue;
+                customs.insert(id, { o.value("name").toString().trimmed(), pickEmeraldUrl(o.value("url").toString()),
+                                     o.value("path").toString() });
+                customOrder << id;
+            }
+        }
+    }
+    auto hasGame = [](const QString& dir) { return !dir.isEmpty() && QFileInfo::exists(FS::PathCombine(dir, "Minecraft.Client.exe")); };
+
+    QSet<QString> added;
+    QDir instances(FS::PathCombine(root, "instances"));
+    for (const auto& dir : instances.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+        const auto id = dir.fileName();
+        if (!hasGame(dir.filePath()))
+            continue;
+        const auto* e = edition(id);
+        if (e && e->id != CustomEditionId) {
+            out.append({ e->name, e->id, QString(), dir.filePath() });
+        } else {
+            const auto c = customs.value(id);
+            out.append({ c.name.isEmpty() ? id : c.name, CustomEditionId, c.url, dir.filePath() });
+        }
+        added.insert(id);
+    }
+    // custom editions that run from a folder of their own (Emerald's "path" field)
+    for (const auto& id : customOrder) {
+        const auto c = customs.value(id);
+        if (!added.contains(id) && hasGame(c.path))
+            out.append({ c.name.isEmpty() ? id : c.name, CustomEditionId, c.url, c.path });
     }
     return out;
 }

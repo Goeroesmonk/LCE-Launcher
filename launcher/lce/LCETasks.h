@@ -101,7 +101,35 @@ class LCECreationTask final : public InstanceTask {
     Task::Ptr m_install;
 };
 
+/** Copies a game installed by LCE Emerald Launcher into a new LCE instance (Emerald keeps its own copy). */
+class LCEImportTask final : public InstanceTask {
+    Q_OBJECT
+   public:
+    LCEImportTask(QString editionId, QString url, QString sourceDir)
+        : m_edition(std::move(editionId)), m_url(std::move(url)), m_source(std::move(sourceDir))
+    {}
+
+   protected:
+    void executeTask() override;
+
+   private:
+    QString m_edition;
+    QString m_url;
+    QString m_source;
+    QFutureWatcher<bool> m_copy;
+};
+
 namespace LCE {
+/**
+ * Offers to import LCE Emerald Launcher's games (its editions and custom ones) as instances.
+ * With firstStart it asks only once, the first time the launcher starts.
+ */
+void offerEmeraldImport(QWidget* parent, bool firstStart);
+/**
+ * Offers to copy themes, cat packs and icon packs from MultiMC and its forks (Prism Launcher, PolyMC, ...).
+ * With firstStart it asks only once, the first time the launcher starts.
+ */
+void offerLauncherThemeImport(QWidget* parent, bool firstStart);
 /** Shows a progress dialog while installing/updating an instance. Returns true on success. */
 bool installWithDialog(QWidget* parent, LCEInstance* inst, const QString& localZip = {});
 /** Runs an update check for all LCE instances in the background; reports to the status bar of parent if given. */

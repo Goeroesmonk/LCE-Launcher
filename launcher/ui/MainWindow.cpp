@@ -454,6 +454,18 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         ui->helpMenu->insertAction(ui->actionCheckUpdate, checkGame);
         connect(checkGame, &QAction::triggered, this, [this] { LCE::checkForUpdates(this, true); });
         QTimer::singleShot(2000, this, [this] { LCE::checkForUpdates(this, false); });
+
+        // LCE Emerald Launcher's games: offered once on first start, and from the File menu any time
+        auto* importEmerald = new QAction(QIcon::fromTheme("viewfolder"), tr("Import from LCE &Emerald Launcher..."), this);
+        ui->fileMenu->insertAction(ui->actionEditInstance, importEmerald);
+        connect(importEmerald, &QAction::triggered, this, [this] { LCE::offerEmeraldImport(this, false); });
+        auto* importThemes = new QAction(QIcon::fromTheme("viewfolder"), tr("Import &Themes from Other Launchers..."), this);
+        ui->fileMenu->insertAction(ui->actionEditInstance, importThemes);
+        connect(importThemes, &QAction::triggered, this, [this] { LCE::offerLauncherThemeImport(this, false); });
+        QTimer::singleShot(500, this, [this] {
+            LCE::offerEmeraldImport(this, true);
+            LCE::offerLauncherThemeImport(this, true);
+        });
     }
 
     setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toString());
