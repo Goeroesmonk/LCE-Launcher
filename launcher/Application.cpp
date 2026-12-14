@@ -647,6 +647,11 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
     // Initialize application settings
     {
         // Provide a fallback for migration from PolyMC
+        // MultiLCE: no settings file yet means a brand-new install (an update or migrated data already has one)
+        m_newInstall = true;
+        for (const auto& cfg : { BuildConfig.LAUNCHER_CONFIGFILE, QString("lcelauncher.cfg"), QString("polymc.cfg"), QString("multimc.cfg") })
+            if (QFileInfo::exists(cfg))
+                m_newInstall = false;
         m_settings.reset(new INISettingsObject({ BuildConfig.LAUNCHER_CONFIGFILE, "lcelauncher.cfg", "polymc.cfg", "multimc.cfg" }, this));
 
         // Theming

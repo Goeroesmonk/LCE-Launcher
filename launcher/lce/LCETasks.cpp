@@ -413,7 +413,8 @@ void offerEmeraldImport(QWidget* parent, bool firstStart)
     if (!settings->contains("LCEEmeraldImportOffered"))
         settings->registerSetting("LCEEmeraldImportOffered", false);
     if (firstStart) {
-        if (settings->get("LCEEmeraldImportOffered").toBool())
+        // only on a brand-new install; updating MultiLCE (or LCE Launcher) never asks
+        if (!APPLICATION->isNewInstall() || settings->get("LCEEmeraldImportOffered").toBool())
             return;
         settings->set("LCEEmeraldImportOffered", true);  // ask only once
     }
@@ -480,7 +481,8 @@ void offerLauncherThemeImport(QWidget* parent, bool firstStart)
     if (!settings->contains("LCEThemeImportOffered"))
         settings->registerSetting("LCEThemeImportOffered", false);
     if (firstStart) {
-        if (settings->get("LCEThemeImportOffered").toBool())
+        // only on a brand-new install; updating MultiLCE (or LCE Launcher) never asks
+        if (!APPLICATION->isNewInstall() || settings->get("LCEThemeImportOffered").toBool())
             return;
         settings->set("LCEThemeImportOffered", true);  // ask only once
     }

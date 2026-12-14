@@ -111,6 +111,13 @@ class Application : public QApplication {
     Q_DECLARE_FLAGS(Capabilities, Capability)
 
    public:
+    /** True when this run created the launcher's data (first start of a new install, not an update). */
+    bool isNewInstall() const { return m_newInstall; }
+
+   private:
+    bool m_newInstall = false;
+
+   public:
     Application(int& argc, char** argv);
     ~Application() override;
 
