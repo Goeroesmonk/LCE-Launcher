@@ -15,39 +15,6 @@ class QComboBox;
 class QPushButton;
 class QLabel;
 class QCheckBox;
-class VersionSelectWidget;
-class LCEReleaseList;
-#include "BaseVersion.h"
-
-/**
- * Prism-style release picker: the branches of a game in a version list, and the builds of the selected
- * branch below it (where Prism has the mod loader versions). Its value is a branch ("Stable", "Beta",
- * "nightly", ...) to follow the newest build, or a release tag to stay on that build.
- */
-class LCEReleasePicker : public QWidget {
-    Q_OBJECT
-   public:
-    explicit LCEReleasePicker(QWidget* parent = nullptr);
-    void setUrl(const QString& url, const QString& value);
-    void load(bool force);
-    QString value() const { return m_value; }
-    /** How a value is shown ("Stable" is "Beta" for games with only beta releases). */
-    QString label(const QString& value) const;
-
-   signals:
-    void valueChanged(const QString& value);
-
-   private:
-    void branchSelected(BaseVersion::Ptr version);
-    void buildSelected(BaseVersion::Ptr version);
-
-    LCEReleaseList* m_branchList;
-    LCEReleaseList* m_buildList;
-    VersionSelectWidget* m_branchView;
-    VersionSelectWidget* m_buildView;
-    QString m_url;
-    QString m_value = "Stable";
-};
 
 /** One page of the New Instance dialog's sidebar per LCE edition: pick a branch (or a URL for "Custom URL"). */
 class LCENewInstancePage : public QWidget, public BasePage {
@@ -61,12 +28,14 @@ class LCENewInstancePage : public QWidget, public BasePage {
 
    private:
     QString templateUrl() const;
+    void refreshBranches(bool force);
     void suggest();
 
     NewInstanceDialog* m_dialog;
     QString m_editionId;
     QLineEdit* m_url;
-    LCEReleasePicker* m_picker;
+    QComboBox* m_branch;
+    QPushButton* m_refresh;
     bool m_branchesLoaded = false;
 };
 
@@ -87,7 +56,7 @@ class LCEVersionPage : public QWidget, public BasePage {
     QPointer<LCEInstance> m_inst;
     QLabel* m_edition;
     QLineEdit* m_url;
-    LCEReleasePicker* m_picker;
+    QComboBox* m_branch;
     QLabel* m_resolved;
     QLabel* m_state;
     QLabel* m_stamp;

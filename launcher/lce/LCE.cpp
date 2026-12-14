@@ -187,21 +187,10 @@ std::optional<BranchInfo> parseReleases(const QByteArray& json)
     if (err.error != QJsonParseError::NoError || !doc.isArray())
         return std::nullopt;
     QStringList tags;
-    QHash<QString, QDateTime> dates;
     for (const auto& v : doc.array()) {
-        const auto o = v.toObject();
-        const auto tag = o.value("tag_name").toString();
-        if (!tag.isEmpty() && !tag.contains("server", Qt::CaseInsensitive)) {
+        const auto tag = v.toObject().value("tag_name").toString();
+        if (!tag.isEmpty() && !tag.contains("server", Qt::CaseInsensitive))
             tags << tag;
-            // GitHub / Gitea / Forgejo: published_at; GitLab: released_at
-            for (const auto* key : { "published_at", "released_at", "created_at" }) {
-                const auto d = QDateTime::fromString(o.value(key).toString(), Qt::ISODate);
-                if (d.isValid()) {
-                    dates.insert(tag, d);
-                    break;
-                }
-            }
-        }
     }
     QStringList vtags, btags;
     for (const auto& t : tags) {
@@ -222,41 +211,7 @@ std::optional<BranchInfo> parseReleases(const QByteArray& json)
     for (const auto& t : tags)
         if (!t.startsWith('v') && !isBetaTag(t) && t != "Stable" && t != "Beta")
             info.branches << t;
-
-    // builds of each branch, newest first
-    auto listOf = [&dates](const QStringList& sorted) {
-        QList<ReleaseBuild> out;
-        for (auto it = sorted.crbegin(); it != sorted.crend(); ++it)
-            out.append({ *it, dates.value(*it) });
-        return out;
-    };
-    if (!vtags.isEmpty()) {
-        info.builds.insert("Stable", listOf(vtags));
-        if (!btags.isEmpty())
-            info.builds.insert("Beta", listOf(btags));
-    } else if (!btags.isEmpty()) {
-        info.builds.insert("Stable", listOf(btags));
-    }
-    for (const auto& b : info.branches)
-        if (!info.builds.contains(b))
-            info.builds.insert(b, { { b, dates.value(b) } });
     return info;
-}
-
-QString BranchInfo::branchOf(const QString& tag) const
-{
-    for (auto it = builds.constBegin(); it != builds.constEnd(); ++it)
-        for (const auto& b : it.value())
-            if (b.tag == tag)
-                return it.key();
-    return tag;
-}
-
-QString BranchInfo::branchLabel(const QString& branch) const
-{
-    if (branch == "Stable" && stableTag.isEmpty() && !betaTag.isEmpty())
-        return "Beta";
-    return branch;
 }
 
 static QMutex s_cacheMutex;
