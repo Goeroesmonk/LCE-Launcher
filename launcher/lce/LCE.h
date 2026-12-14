@@ -4,7 +4,7 @@
  *
  *  Install, branch and update handling follows Emerald Legacy Launcher:
  *   - builds are zips on GitHub/Gitea release URLs
- *   - branches are the repository's release tags ("Stable" = newest v* tag)
+ *   - branches are the repository's release tags ("Stable" = newest v* tag, "Beta" = newest b* tag)
  *   - the server's Last-Modified header is stored in update_timestamp.txt and an
  *     update is available when a HEAD request returns a different value
  */
@@ -47,12 +47,16 @@ struct Server {
 const QList<Server>& defaultServers();
 
 struct BranchInfo {
-    QStringList branches;  // "Stable" first, then non-version tags
+    QStringList branches;  // "Stable" first, then "Beta" (only when there are both), then other tags
     QString stableTag;     // newest v* tag, may be empty
+    QString betaTag;       // newest b* version tag (b1.1.3), may be empty; "Stable" uses it when there is no v* tag
 };
 
 bool isReleaseUrl(const QString& url);
-QString resolveUrl(const QString& templateUrl, const QString& branch, const QString& stableTag);
+/** The download link for a branch: "Stable" and "Beta" become the newest v* / b* release tag. */
+QString resolveUrl(const QString& templateUrl, const QString& branch, const BranchInfo* info);
+/** True for beta version tags like b1.1.3 (all grouped into one "Beta" choice). */
+bool isBetaTag(const QString& tag);
 int compareVersions(const QString& a, const QString& b);
 QUrl releasesApiUrl(const QString& templateUrl);
 std::optional<BranchInfo> parseReleases(const QByteArray& json);

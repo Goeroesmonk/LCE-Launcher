@@ -31,7 +31,13 @@ static void fillBranches(QComboBox* box, const LCE::BranchInfo& info, const QStr
 {
     box->clear();
     for (const auto& b : info.branches) {
-        const auto label = (b == "Stable" && !info.stableTag.isEmpty()) ? QString("Stable (%1)").arg(info.stableTag) : b;
+        QString label = b;
+        if (b == "Stable" && !info.stableTag.isEmpty())
+            label = QString("Stable (%1)").arg(info.stableTag);
+        else if (b == "Stable" && !info.betaTag.isEmpty())
+            label = QString("Beta (%1)").arg(info.betaTag);  // only beta releases: this is the newest one
+        else if (b == "Beta")
+            label = QString("Beta (%1)").arg(info.betaTag);
         box->addItem(label, b);
     }
     if (box->findData(current) < 0)

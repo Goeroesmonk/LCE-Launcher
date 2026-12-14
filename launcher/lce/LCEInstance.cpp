@@ -100,7 +100,7 @@ QString LCEInstance::downloadUrl() const
 {
     const auto tmpl = templateUrl();
     const auto cached = LCE::cachedBranches(tmpl);
-    return LCE::resolveUrl(tmpl, branch(), cached ? cached->stableTag : QString());
+    return LCE::resolveUrl(tmpl, branch(), cached ? &*cached : nullptr);
 }
 
 bool LCEInstance::isInstalled() const

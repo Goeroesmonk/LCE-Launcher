@@ -69,7 +69,7 @@ void LCEInstallTask::executeTask()
     LCE::fetchBranches(m_templateUrl, this, [this](std::optional<LCE::BranchInfo> info) {
         if (m_aborted)
             return;
-        m_url = LCE::resolveUrl(m_templateUrl, m_branch, info ? info->stableTag : QString());
+        m_url = LCE::resolveUrl(m_templateUrl, m_branch, info ? &*info : nullptr);
         startDownload();
     });
 }
@@ -275,12 +275,13 @@ void LCEUpdateCheckTask::next()
     const auto branch = inst->branch();
     const auto stamp = inst->buildTimestamp();
     LCE::fetchBranches(tmpl, this, [this, id, tmpl, branch, stamp](std::optional<LCE::BranchInfo> info) {
-        check(id, LCE::resolveUrl(tmpl, branch, info ? info->stableTag : QString()), stamp);
+        check(id, LCE::resolveUrl(tmpl, branch, info ? &*info : nullptr), stamp);
     });
 }
 
 void LCEUpdateCheckTask::check(const QString& id, const QString& url, const QString& localStamp)
 {
+    qDebug() << "LCE: checking" << id << "for updates at" << url;
     // Same rule as Emerald: no stored timestamp means "update", otherwise compare Last-Modified.
     if (localStamp.isEmpty()) {
         if (auto* inst = findLCE(id)) {

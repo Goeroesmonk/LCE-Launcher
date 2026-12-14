@@ -31,22 +31,22 @@ namespace LCE {
 const QList<Edition>& editions()
 {
     static const QList<Edition> list = {
-        { "legacy_evolved", "neoLegacy", QObject::tr("Backporting newer title updates and Minigames back to LCE"),
-          "https://git.neolegacy.dev/neoStudiosLCE/neoLegacy/releases/download/latest/neoLegacyWindows64.zip", "lce_neolegacy" },
+        { "todd_client", "Todd Client", QObject::tr("Fork of Legacy Revelations with a minimap, key bindings and more options."),
+          "https://gitea.theepot.org/goeroesmonk/todd-client/releases/download/b1.1.3/Toddclient.zip",
+          "lce_todd" },
         { "cafeberry", "Cafeberry", QObject::tr("Project aiming to faithfully backport TUs, add cross-play and more!"),
           "https://gitea.str1k3r.xyz/cafeberry/cafeberry/releases/download/latest/LCEWindows64.zip", "lce_cafeberry" },
         { "revelations", "Legacy Revelations", QObject::tr("QoL, performance, hardcore mode, & security features for LCE."),
           "https://git.revela.dev/itsRevela/LCE-Revelations/releases/download/Nightly/LCE-Revelations-Client-Win64.zip",
           "lce_revelations" },
+        { "legacy_evolved", "neoLegacy", QObject::tr("Backporting newer title updates and Minigames back to LCE"),
+          "https://git.neolegacy.dev/neoStudiosLCE/neoLegacy/releases/download/latest/neoLegacyWindows64.zip", "lce_neolegacy" },
         { "refourj", "ReFourJ", QObject::tr("Brings the feel and functionality of the PS4 Edition natively to PC."),
           "https://git.neolegacy.dev/ProjectLCE/Client/releases/download/latest/MinecraftPS4Edition.zip", "lce_refourj" },
         { "legacy_nether_fork", "Hellish Ends", QObject::tr("QoL, random additions, and Nether/End/Aether overhaul (modded build)."),
           "https://github.com/deadvoxelx/ThatModdedRepo/releases/download/nightly/LCEWindows64.zip", "lce_hellishends" },
         { "moon_edition", "Moon Edition", QObject::tr("Galacticraft LCE port (modded build)."),
           "https://github.com/blazin-blaze/moon-edition/releases/latest/download/moonEditionWindows64.zip", "lce_moonedition" },
-        { "todd_client", "Todd Client", QObject::tr("Fork of Legacy Revelations with a minimap, key bindings and more options."),
-          "https://gitea.theepot.org/goeroesmonk/todd-client/releases/download/beta/Toddclient.zip",
-          "lce_todd" },
         { CustomEditionId, QObject::tr("Custom URL"),
           QObject::tr("Any zip containing Minecraft.Client.exe. GitHub, Gitea and GitLab release links get branches."), "", "lce_custom" },
     };
@@ -112,14 +112,23 @@ bool isReleaseUrl(const QString& url)
     return splitReleaseLink(url).has_value();
 }
 
-QString resolveUrl(const QString& templateUrl, const QString& branch, const QString& stableTag)
+bool isBetaTag(const QString& tag)
+{
+    return tag.size() > 1 && tag[0].toLower() == 'b' && tag[1].isDigit();
+}
+
+QString resolveUrl(const QString& templateUrl, const QString& branch, const BranchInfo* info)
 {
     const auto link = splitReleaseLink(templateUrl);
     if (!link)
         return templateUrl;
+    const QString stableTag = info ? info->stableTag : QString();
+    const QString betaTag = info ? info->betaTag : QString();
     QString tag = branch;
-    if (branch.isEmpty() || branch == "Stable")
-        tag = stableTag.isEmpty() ? link->tag : stableTag;
+    if (branch.isEmpty() || branch == "Stable")  // no v* releases: the newest beta is what there is
+        tag = !stableTag.isEmpty() ? stableTag : !betaTag.isEmpty() ? betaTag : link->tag;
+    else if (branch == "Beta")
+        tag = !betaTag.isEmpty() ? betaTag : link->tag;
     if (link->gitlab)
         return QString("%1/-/releases/%2/downloads/%3").arg(link->base, tag, link->rest);
     return QString("%1/releases/download/%2/%3").arg(link->base, tag, link->rest);
@@ -129,7 +138,7 @@ int compareVersions(const QString& a, const QString& b)
 {
     // Port of Emerald's compareVersions (JS parseInt semantics).
     auto parts = [](QString v) {
-        if (v.startsWith('v'))
+        if (v.startsWith('v') || v.startsWith('b') || v.startsWith('B'))
             v.remove(0, 1);
         return v.split(QRegularExpression("[.-]"));
     };
@@ -183,16 +192,24 @@ std::optional<BranchInfo> parseReleases(const QByteArray& json)
         if (!tag.isEmpty() && !tag.contains("server", Qt::CaseInsensitive))
             tags << tag;
     }
-    QStringList vtags;
-    for (const auto& t : tags)
+    QStringList vtags, btags;
+    for (const auto& t : tags) {
         if (t.startsWith('v'))
             vtags << t;
-    std::sort(vtags.begin(), vtags.end(), [](const QString& a, const QString& b) { return compareVersions(a, b) < 0; });
+        else if (isBetaTag(t))
+            btags << t;
+    }
+    const auto byVersion = [](const QString& a, const QString& b) { return compareVersions(a, b) < 0; };
+    std::sort(vtags.begin(), vtags.end(), byVersion);
+    std::sort(btags.begin(), btags.end(), byVersion);
     BranchInfo info;
     info.stableTag = vtags.isEmpty() ? QString() : vtags.last();
-    info.branches << "Stable";
+    info.betaTag = btags.isEmpty() ? QString() : btags.last();
+    info.branches << "Stable";  // shown as "Beta" when there are only beta releases
+    if (!vtags.isEmpty() && !btags.isEmpty())
+        info.branches << "Beta";
     for (const auto& t : tags)
-        if (!t.startsWith('v') && t != "Stable")
+        if (!t.startsWith('v') && !isBetaTag(t) && t != "Stable" && t != "Beta")
             info.branches << t;
     return info;
 }
