@@ -722,8 +722,12 @@ QList<GitHubReleaseAsset> PrismUpdaterApp::validReleaseArtifacts(const GitHubRel
             }
         }
 
-        // LCE Launcher ships one zip for every kind of install, so archives are accepted for portable and normal installs.
-        if ((assetIsArchive || (m_isPortable && forPortable) || (!m_isPortable && !forPortable)) && forPlatform) {
+        if (forPlatform && platform.contains("windows") && !m_isPortable && assetIsArchive) {
+            qDebug() << "Rejecting" << asset.name << "because it is not an installer";
+            forPlatform = false;
+        }
+
+        if (((m_isPortable && forPortable) || (!m_isPortable && !forPortable)) && forPlatform) {
             qDebug() << "Accepting" << asset.name;
             valid.append(asset);
         }
@@ -1258,7 +1262,7 @@ Result<int> PrismUpdaterApp::parseReleasePage(const QByteArray* response)
         TRY_INTO(release.draft, Json::requireBoolean(obj, "draft"))
         TRY_INTO(release.prerelease, Json::requireBoolean(obj, "prerelease"))
         release.body = obj["body"].toString();
-        release.version = Version(release.tag_name.startsWith('v') ? release.tag_name.mid(1) : release.tag_name);
+        release.version = Version(release.tag_name);
 
         TRY_INTO(const auto& releaseAssetsObj, Json::requireArray(obj, "assets"))
         for (auto assetJson : releaseAssetsObj) {
