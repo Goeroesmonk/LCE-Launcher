@@ -27,7 +27,11 @@ class LCEInstance : public MinecraftInstance {
 
     QString gameRoot() const override;
     QString modsRoot() const override { return gameRoot(); }
-    /** Where the game saves its screenshots. Todd Client keeps them in %APPDATA%, shared by all its instances. */
+    /**
+     * Where the game keeps the player's files (uid.dat, servers.db, screenshots). That is the game folder, except for
+     * Todd Client, which keeps them in %APPDATA%, shared by all its instances. username.txt is always in the game folder.
+     */
+    QString playerDataFolder() const;
     QString screenshotsFolder() const;
 
     QList<Task::Ptr> createUpdateTask() override { return {}; }

@@ -188,6 +188,14 @@ LCEVersionPage::LCEVersionPage(LCEInstance* inst, QWidget* parent) : QWidget(par
     buttons->addWidget(folder);
     buttons->addStretch(1);
     layout->addLayout(buttons);
+    m_autoUpdate = new QCheckBox(tr("Update automatically before playing"), this);
+    m_autoUpdate->setToolTip(tr("Looks for a new build each time you press Launch and installs it first.\n"
+                                "If that fails, for example without internet, the installed build is started."));
+    layout->addWidget(m_autoUpdate);
+    connect(m_autoUpdate, &QCheckBox::clicked, this, [this](bool checked) {
+        if (m_inst)
+            m_inst->settings()->set("LCEAutoUpdate", checked);
+    });
     auto* hint = new QLabel(tr("Updating keeps your worlds, settings, uid.dat and server list."), this);
     hint->setWordWrap(true);
     layout->addWidget(hint);
@@ -292,6 +300,7 @@ void LCEVersionPage::refresh()
     m_stamp->setText(m_inst->buildTimestamp().isEmpty() ? "-" : m_inst->buildTimestamp());
     m_install->setText(!m_inst->isInstalled() ? tr("Install") : (m_inst->hasUpdateAvailable() ? tr("Update") : tr("Reinstall")));
     m_install->setEnabled(!m_inst->isRunning());
+    m_autoUpdate->setChecked(m_inst->settings()->get("LCEAutoUpdate").toBool());
 }
 
 // ---------------------------------------------------------------------------

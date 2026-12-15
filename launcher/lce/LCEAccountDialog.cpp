@@ -96,7 +96,7 @@ void LCEAccountDialog::importFromInstance()
     QStringList names;
     QStringList uids;
     for (auto* inst : LCE::allInstances()) {
-        QFile f(FS::PathCombine(inst->gameRoot(), "uid.dat"));
+        QFile f(FS::PathCombine(inst->playerDataFolder(), "uid.dat"));
         if (f.open(QIODevice::ReadOnly)) {
             const auto uid = QString::fromUtf8(f.readAll()).trimmed();
             if (!uid.isEmpty()) {

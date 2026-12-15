@@ -129,7 +129,10 @@ void LCEInstallTask::downloadFinished()
     }
     if (m_blockedByCheck) {
         QFile::remove(m_zipPath);
-        startBrowserDownload();
+        if (m_browserFallback)
+            startBrowserDownload();
+        else
+            emitFailed(tr("The server needs a browser check. Use \"Update Game\" to update."));
         return;
     }
     if (!m_fatalError.isEmpty()) {

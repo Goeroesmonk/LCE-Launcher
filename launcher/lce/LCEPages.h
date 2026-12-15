@@ -61,6 +61,7 @@ class LCEVersionPage : public QWidget, public BasePage {
     QLabel* m_state;
     QLabel* m_stamp;
     QPushButton* m_install;
+    QCheckBox* m_autoUpdate;
 };
 
 /** Settings page of an LCE instance: account, arguments, wrapper, game folder. */

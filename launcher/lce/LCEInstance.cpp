@@ -28,6 +28,7 @@ LCEInstance::LCEInstance(SettingsObject* globalSettings, std::unique_ptr<Setting
     m_settings->registerSetting("LCEExtraArgs", "");
     m_settings->registerSetting("LCEWrapperCommand", "");
     m_settings->registerSetting("LCEAddDefaultServers", true);
+    m_settings->registerSetting("LCEAutoUpdate", false);
 }
 
 void LCEInstance::loadSpecificSettings()
@@ -54,7 +55,7 @@ QString LCEInstance::gameRoot() const
     return FS::PathCombine(instanceRoot(), "game");
 }
 
-QString LCEInstance::screenshotsFolder() const
+QString LCEInstance::playerDataFolder() const
 {
     // Also matches Todd Client added as a custom URL or imported from another launcher.
     const auto url = templateUrl();
@@ -65,9 +66,14 @@ QString LCEInstance::screenshotsFolder() const
         // Older builds still save in the game folder and never make this one.
         const auto data = FS::PathCombine(appData, "LCE", "Todd-Client");
         if (QFileInfo(data).isDir())
-            return FS::PathCombine(data, "screenshots");
+            return data;
     }
-    return FS::PathCombine(gameRoot(), "screenshots");
+    return gameRoot();
+}
+
+QString LCEInstance::screenshotsFolder() const
+{
+    return FS::PathCombine(playerDataFolder(), "screenshots");
 }
 
 QString LCEInstance::editionId() const
@@ -200,6 +206,9 @@ LaunchTask* LCEInstance::createLaunchTask(AuthSessionPtr session, MinecraftTarge
     auto* pptr = process.get();
 
     process->appendStep(makeShared<TextPrint>(pptr, "Game folder is:\n  " + gameRoot() + "\n", MessageLevel::Launcher));
+
+    if (m_settings->get("LCEAutoUpdate").toBool())
+        process->appendStep(makeShared<LCEAutoUpdate>(pptr));
 
     if (!getPreLaunchCommand().isEmpty()) {
         auto step = makeShared<LaunchCommand>(pptr, getPreLaunchCommand(), tr("Pre-Launch"));

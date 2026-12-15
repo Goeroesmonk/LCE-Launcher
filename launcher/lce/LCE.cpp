@@ -337,17 +337,6 @@ QString installBuild(const QString& gameDir, const QString& zipPath)
     if (!game.mkpath("."))
         return QObject::tr("Could not create the game folder %1.").arg(gameDir);
 
-    // Remove the old build but keep saves, settings and account files.
-    const auto zipName = QFileInfo(zipPath).fileName();
-    for (const auto& entry : game.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System)) {
-        if (keepOnUpdate().contains(entry.fileName()) || entry.fileName() == zipName)
-            continue;
-        if (entry.isDir())
-            QDir(entry.absoluteFilePath()).removeRecursively();
-        else
-            QFile::remove(entry.absoluteFilePath());
-    }
-
     const auto staging = FS::PathCombine(gameDir, ".staging");
     QDir(staging).removeRecursively();
     QDir().mkpath(staging);
@@ -369,6 +358,17 @@ QString installBuild(const QString& gameDir, const QString& zipPath)
         QDir(staging).removeRecursively();
         return QObject::tr("%1 was not found in the downloaded archive.").arg(GameExe);
     }
+    // The new build is complete: remove the old one but keep saves, settings and account files.
+    const auto zipName = QFileInfo(zipPath).fileName();
+    for (const auto& entry : game.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System)) {
+        if (keepOnUpdate().contains(entry.fileName()) || entry.fileName() == zipName || entry.fileName() == ".staging")
+            continue;
+        if (entry.isDir())
+            QDir(entry.absoluteFilePath()).removeRecursively();
+        else
+            QFile::remove(entry.absoluteFilePath());
+    }
+
     auto err = mergeTree(root, gameDir, true);
     QDir(staging).removeRecursively();
     return err;

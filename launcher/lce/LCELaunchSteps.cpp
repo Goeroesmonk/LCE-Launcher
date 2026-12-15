@@ -3,8 +3,11 @@
 #include <QRegularExpression>
 #include <QFileInfo>
 
+#include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QStandardPaths>
 
 #include "Application.h"
@@ -13,6 +16,7 @@
 #include "settings/SettingsObject.h"
 #include "lce/LCE.h"
 #include "lce/LCEInstance.h"
+#include "lce/LCETasks.h"
 
 static bool writeFile(const QString& path, const QByteArray& data)
 {
@@ -20,6 +24,147 @@ static bool writeFile(const QString& path, const QByteArray& data)
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return false;
     return f.write(data) == data.size();
+}
+
+void LCEAutoUpdate::executeTask()
+{
+    auto* inst = dynamic_cast<LCEInstance*>(m_parent->instance());
+    if (!inst || !inst->isInstalled() || inst->templateUrl().isEmpty()) {
+        emitSucceeded();
+        return;
+    }
+    emit logLine(tr("Checking for a new build..."), MessageLevel::Launcher);
+    setStatus(tr("Checking for a new build..."));
+    m_checking = true;
+    // don't keep the player waiting for a server that doesn't answer
+    m_timeout.setSingleShot(true);
+    connect(&m_timeout, &QTimer::timeout, this, [this] { endCheck(false, tr("the server did not answer in time")); });
+    m_timeout.start(15000);
+
+    const auto tmpl = inst->templateUrl();
+    const auto branch = inst->branch();
+    // read the releases again: the launcher may have been open for days
+    LCE::fetchBranches(
+        tmpl, this,
+        [this, tmpl, branch](std::optional<LCE::BranchInfo> info) {
+            if (m_checking)
+                checkBuild(LCE::resolveUrl(tmpl, branch, info ? &*info : nullptr));
+        },
+        true);
+}
+
+void LCEAutoUpdate::checkBuild(const QString& url)
+{
+    m_reply = APPLICATION->network()->head(LCE::makeRequest(QUrl(url)));
+    connect(m_reply, &QNetworkReply::finished, this, [this, reply = m_reply.data()] {
+        reply->deleteLater();
+        if (!m_checking)
+            return;
+        auto* inst = dynamic_cast<LCEInstance*>(m_parent->instance());
+        if (reply->error() != QNetworkReply::NoError) {
+            endCheck(false, reply->errorString());
+            return;
+        }
+        // Without a date there is no way to tell builds apart, and updating anyway would download the game on every launch.
+        // A web page instead of a zip is a browser check, which needs the user.
+        const auto remote = QString::fromUtf8(reply->rawHeader("Last-Modified")).trimmed();
+        const auto type = reply->header(QNetworkRequest::ContentTypeHeader).toString();
+        if (type.contains("text/html", Qt::CaseInsensitive)) {
+            endCheck(false, tr("the server needs a browser check. Use \"Update Game\" to update"));
+            return;
+        }
+        if (remote.isEmpty()) {
+            endCheck(false, tr("the server does not say how new its build is. Use \"Update Game\" to update"));
+            return;
+        }
+        endCheck(inst && remote != inst->buildTimestamp());
+    });
+}
+
+void LCEAutoUpdate::endCheck(bool update, const QString& warning)
+{
+    if (!m_checking)
+        return;
+    m_checking = false;
+    m_timeout.stop();
+    if (m_reply)
+        m_reply->abort();
+    if (!warning.isEmpty())
+        emit logLine(tr("Could not check for a new build: %1. Starting the installed build.\n").arg(warning), MessageLevel::Warning);
+    else if (!update)
+        emit logLine(tr("The game is up to date.\n"), MessageLevel::Launcher);
+    if (!update) {
+        emitSucceeded();
+        return;
+    }
+    emit logLine(tr("Downloading a new build..."), MessageLevel::Launcher);
+    // opens the progress dialog, which calls proceed(); not from inside the network reply's signal
+    QTimer::singleShot(0, this, [this] { emit progressReportingRequest(); });
+}
+
+void LCEAutoUpdate::proceed()
+{
+    auto* inst = dynamic_cast<LCEInstance*>(m_parent->instance());
+    if (m_install || !inst || !isRunning())
+        return;
+    m_install.reset(new LCEInstallTask(inst->gameRoot(), inst->templateUrl(), inst->branch()));
+    m_install->setBrowserFallback(false);
+    connect(m_install.get(), &Task::status, this, &LCEAutoUpdate::setStatus);
+    connect(m_install.get(), &Task::details, this, &LCEAutoUpdate::setDetails);
+    connect(m_install.get(), &Task::progress, this, &LCEAutoUpdate::setProgress);
+    connect(m_install.get(), &Task::abortStatusChanged, this, &LCEAutoUpdate::setAbortable);
+    connect(m_install.get(), &Task::finished, this, [this] {
+        auto* inst = dynamic_cast<LCEInstance*>(m_parent->instance());
+        if (m_install->wasSuccessful()) {
+            if (inst) {
+                inst->setUpdateAvailable(false);
+                emit inst->propertiesChanged();
+                emit logLine(tr("Updated to the build of %1.\n").arg(inst->buildTimestamp()), MessageLevel::Launcher);
+            }
+        } else if (m_install->getState() == Task::State::AbortedByUser) {
+            emit logLine(tr("Update skipped. Starting the installed build.\n"), MessageLevel::Launcher);
+        } else {
+            emit logLine(tr("Could not update: %1\n").arg(m_install->failReason()), MessageLevel::Warning);
+        }
+        emitSucceeded();
+    });
+    // the progress dialog listens once proceed() has returned
+    QTimer::singleShot(0, this, [this] { setAbortButtonText(tr("Skip Update")); });
+    m_install->start();
+}
+
+bool LCEAutoUpdate::abort()
+{
+    if (m_install) {
+        m_install->abort();
+        return false;  // only the update was stopped, the launch goes on
+    }
+    if (m_checking) {
+        m_checking = false;
+        m_timeout.stop();
+        if (m_reply)
+            m_reply->abort();
+        emitAborted();
+        return true;
+    }
+    return false;
+}
+
+// Todd Client reads uid.dat from its own data folder. Keeps a copy of the UID the game had before the launcher set it.
+static bool writePlayerDataUid(const QString& dataDir, const QByteArray& uid)
+{
+    const auto path = FS::PathCombine(dataDir, "uid.dat");
+    QFile old(path);
+    if (old.open(QIODevice::ReadOnly)) {
+        const auto current = old.readAll();
+        old.close();
+        if (current.trimmed().toLower() == uid.trimmed().toLower())
+            return true;
+        const auto backup = FS::PathCombine(dataDir, "uid.before-multilce.dat");
+        if (!current.trimmed().isEmpty() && !QFile::exists(backup) && !QFile::copy(path, backup))
+            return false;
+    }
+    return writeFile(path, uid);
 }
 
 void LCEPrepareGame::executeTask()
@@ -45,8 +190,19 @@ void LCEPrepareGame::executeTask()
         emitFailed(tr("Could not write uid.dat in %1").arg(dir));
         return;
     }
-    if (inst->settings()->get("LCEAddDefaultServers").toBool())
+    const auto dataDir = inst->playerDataFolder();
+    const bool separateData = QDir(dataDir) != QDir(dir);
+    if (separateData && !m_session->lce_uid.isEmpty() && !writePlayerDataUid(dataDir, m_session->lce_uid.toUtf8())) {
+        emitFailed(tr("Could not write uid.dat in %1").arg(dataDir));
+        return;
+    }
+    if (inst->settings()->get("LCEAddDefaultServers").toBool()) {
         LCE::writeServersDb(dir, LCE::defaultServers());
+        // Until Todd Client has moved its files (this marker), it copies servers.db from the game folder itself,
+        // but only when there is none in the data folder yet.
+        if (separateData && QFile::exists(FS::PathCombine(dataDir, "moved_from_game_folder.txt")))
+            LCE::writeServersDb(dataDir, LCE::defaultServers());
+    }
 
     // Skin: build the "Custom Skins" pack from the account's skin, like Emerald does before launch.
     const auto packPath = LCE::skinPackPath(dir);

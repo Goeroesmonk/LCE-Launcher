@@ -25,6 +25,8 @@ class LCEInstallTask : public Task {
     Q_OBJECT
    public:
     LCEInstallTask(QString gameDir, QString templateUrl, QString branch, QString localZip = {});
+    /** Whether a download behind a browser check is opened in the user's browser (default), or fails. */
+    void setBrowserFallback(bool enabled) { m_browserFallback = enabled; }
     bool canAbort() const override { return true; }
 
    protected:
@@ -51,6 +53,7 @@ class LCEInstallTask : public Task {
     QPointer<QNetworkReply> m_reply;
     QString m_fatalError;
     bool m_blockedByCheck = false;
+    bool m_browserFallback = true;
     // browser fallback: the user's browser downloads the zip; we pick it up from the Downloads folder
     QTimer* m_pollTimer = nullptr;
     QDateTime m_browserStart;
