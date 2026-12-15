@@ -393,7 +393,7 @@ QList<BasePage*> LCEPageProvider::getPages()
     values.append(new LCEVersionPage(m_inst));
     values.append(new LCESettingsPage(m_inst));
     values.append(new NotesPage(m_inst));
-    values.append(new ScreenshotsPage(FS::PathCombine(m_inst->gameRoot(), "screenshots")));
+    values.append(new ScreenshotsPage(m_inst->screenshotsFolder()));
     return values;
 }
 

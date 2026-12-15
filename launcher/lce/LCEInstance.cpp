@@ -54,6 +54,22 @@ QString LCEInstance::gameRoot() const
     return FS::PathCombine(instanceRoot(), "game");
 }
 
+QString LCEInstance::screenshotsFolder() const
+{
+    // Also matches Todd Client added as a custom URL or imported from another launcher.
+    const auto url = templateUrl();
+    const bool todd = editionId() == "todd_client" || url.contains("todd-client", Qt::CaseInsensitive) ||
+                      url.contains("toddclient", Qt::CaseInsensitive);
+    const auto appData = qEnvironmentVariable("APPDATA");
+    if (todd && !appData.isEmpty()) {
+        // Older builds still save in the game folder and never make this one.
+        const auto data = FS::PathCombine(appData, "LCE", "Todd-Client");
+        if (QFileInfo(data).isDir())
+            return FS::PathCombine(data, "screenshots");
+    }
+    return FS::PathCombine(gameRoot(), "screenshots");
+}
+
 QString LCEInstance::editionId() const
 {
     return m_settings->get("LCEEdition").toString();

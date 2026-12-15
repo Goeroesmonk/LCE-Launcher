@@ -1696,8 +1696,10 @@ void MainWindow::on_actionViewInstanceModConfigsFolder_triggered()
 void MainWindow::on_actionViewInstanceScreenshotsFolder_triggered()
 {
     if (m_selectedInstance) {
-        QString str = m_selectedInstance->gameRoot();
-        DesktopServices::openPath(QFileInfo(FS::PathCombine(str, "screenshots")), true);
+        QString path = FS::PathCombine(m_selectedInstance->gameRoot(), "screenshots");
+        if (const auto* lce = dynamic_cast<LCEInstance*>(m_selectedInstance))
+            path = lce->screenshotsFolder();
+        DesktopServices::openPath(QFileInfo(path), true);
     }
 }
 

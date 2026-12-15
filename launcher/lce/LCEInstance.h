@@ -27,6 +27,8 @@ class LCEInstance : public MinecraftInstance {
 
     QString gameRoot() const override;
     QString modsRoot() const override { return gameRoot(); }
+    /** Where the game saves its screenshots. Todd Client keeps them in %APPDATA%, shared by all its instances. */
+    QString screenshotsFolder() const;
 
     QList<Task::Ptr> createUpdateTask() override { return {}; }
     LaunchTask* createLaunchTask(AuthSessionPtr session, MinecraftTarget::Ptr targetToJoin) override;
