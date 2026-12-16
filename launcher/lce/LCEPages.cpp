@@ -27,6 +27,19 @@
 #include "ui/pages/instance/NotesPage.h"
 #include "ui/pages/instance/ScreenshotsPage.h"
 
+/** The auto-update setting, shown on both the Version and the Settings page. Saved as soon as it is clicked. */
+static QCheckBox* autoUpdateBox(LCEInstance* inst, QWidget* parent)
+{
+    auto* box = new QCheckBox(QObject::tr("Update automatically before playing"), parent);
+    box->setToolTip(QObject::tr("Looks for a new build each time you press Launch and installs it first.\n"
+                                "If that fails, for example without internet, the installed build is started."));
+    QObject::connect(box, &QCheckBox::clicked, box, [inst = QPointer<LCEInstance>(inst)](bool checked) {
+        if (inst)
+            inst->settings()->set("LCEAutoUpdate", checked);
+    });
+    return box;
+}
+
 static void fillBranches(QComboBox* box, const LCE::BranchInfo& info, const QString& current)
 {
     box->clear();
@@ -188,14 +201,8 @@ LCEVersionPage::LCEVersionPage(LCEInstance* inst, QWidget* parent) : QWidget(par
     buttons->addWidget(folder);
     buttons->addStretch(1);
     layout->addLayout(buttons);
-    m_autoUpdate = new QCheckBox(tr("Update automatically before playing"), this);
-    m_autoUpdate->setToolTip(tr("Looks for a new build each time you press Launch and installs it first.\n"
-                                "If that fails, for example without internet, the installed build is started."));
+    m_autoUpdate = autoUpdateBox(inst, this);
     layout->addWidget(m_autoUpdate);
-    connect(m_autoUpdate, &QCheckBox::clicked, this, [this](bool checked) {
-        if (m_inst)
-            m_inst->settings()->set("LCEAutoUpdate", checked);
-    });
     auto* hint = new QLabel(tr("Updating keeps your worlds, settings, uid.dat and server list."), this);
     hint->setWordWrap(true);
     layout->addWidget(hint);
@@ -326,6 +333,8 @@ LCESettingsPage::LCESettingsPage(LCEInstance* inst, QWidget* parent) : QWidget(p
     form->addRow(tr("Launch arguments:"), m_args);
     form->addRow(tr("Wrapper command:"), m_wrapper);
     form->addRow(tr("Game folder:"), dirRow);
+    m_autoUpdate = autoUpdateBox(inst, this);
+    form->addRow(m_autoUpdate);
     form->addRow(m_servers);
     layout->addLayout(form);
     auto* hint = new QLabel(tr("Use an existing game folder (for example one from Emerald) to share its worlds. "
@@ -371,6 +380,7 @@ void LCESettingsPage::load()
     m_wrapper->setText(s->get("LCEWrapperCommand").toString());
     m_gameDir->setText(s->get("LCEGameDir").toString());
     m_servers->setChecked(s->get("LCEAddDefaultServers").toBool());
+    m_autoUpdate->setChecked(s->get("LCEAutoUpdate").toBool());
 }
 
 bool LCESettingsPage::apply()

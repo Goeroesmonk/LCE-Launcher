@@ -21,12 +21,20 @@ OutFile "../@Launcher_CommonName@-Setup.exe"
 
 ; Pages
 
+; "1" when the launcher's updater started this setup. The launcher has already closed itself then, so there is nothing
+; left to ask: install right away and start the launcher again.
+Var IsUpdate
+
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipPageOnUpdate
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_COMPONENTSPAGE_NODESC
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipPageOnUpdate
 !insertmacro MUI_PAGE_COMPONENTS
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipPageOnUpdate
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$InstDir\@Launcher_APP_BINARY_NAME@.exe"
+!define MUI_PAGE_CUSTOMFUNCTION_PRE RestartOnUpdate
 !insertmacro MUI_PAGE_FINISH
 
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -508,4 +516,50 @@ ${IfNot} ${Errors}
   !insertmacro UnselectSection ${SM_SHORTCUTS}
   !insertmacro UnselectSection ${DESKTOP_SHORTCUTS}
 ${EndIf}
+
+; Updaters before 1.2.8 don't pass /Update, but they always run the setup straight from the temp folder.
+StrCpy $IsUpdate ""
+ReadRegStr $R2 HKCU "Software\@Launcher_CommonName@" "InstallDir"
+${If} $R2 != ""
+${AndIf} ${FileExists} "$R2\@Launcher_APP_BINARY_NAME@.exe"
+  ClearErrors
+  ${GetOptions} $R0 "/Update" $R1
+  ${IfNot} ${Errors}
+    StrCpy $IsUpdate "1"
+  ${EndIf}
+  GetFullPathName $R3 "$EXEDIR"
+  GetFullPathName $R4 "$TEMP"
+  ${If} $R3 == $R4
+    StrCpy $IsUpdate "1"
+  ${EndIf}
+${EndIf}
+
+${If} $IsUpdate == "1"
+  ; Keep the shortcuts the user has; removing the previous version deletes them.
+  ${IfNot} ${FileExists} "$SMPROGRAMS\@Launcher_DisplayName@.lnk"
+    !insertmacro UnselectSection ${SM_SHORTCUTS}
+  ${EndIf}
+  ${If} ${FileExists} "$DESKTOP\@Launcher_DisplayName@.lnk"
+    !insertmacro SelectSection ${DESKTOP_SHORTCUTS}
+  ${EndIf}
+  ; The updater that started this setup may still be closing, which would lock its files.
+  Sleep 1500
+  nsExec::Exec /TIMEOUT=2000 'TaskKill /IM @Launcher_APP_BINARY_NAME@_updater.exe /F'
+  Pop $R1
+  SetAutoClose true
+${EndIf}
+FunctionEnd
+
+Function SkipPageOnUpdate
+  ${If} $IsUpdate == "1"
+    Abort
+  ${EndIf}
+FunctionEnd
+
+; Instead of the finish page
+Function RestartOnUpdate
+  ${If} $IsUpdate == "1"
+    Exec '"$INSTDIR\@Launcher_APP_BINARY_NAME@.exe"'
+    Abort
+  ${EndIf}
 FunctionEnd

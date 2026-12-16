@@ -959,6 +959,8 @@ void PrismUpdaterApp::performInstall(const QFileInfo& file)
         proc.setProcessEnvironment(env);
 #endif
         proc.setProgram(file.absoluteFilePath());
+        // installs without the setup pages and starts the launcher again
+        proc.setArguments({ "/Update" });
         bool result = proc.startDetached();
         logUpdate(tr("Process start result: %1").arg(result ? tr("yes") : tr("no")));
         exit(result ? 0 : 1);

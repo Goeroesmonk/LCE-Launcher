@@ -84,6 +84,7 @@ class LCESettingsPage : public QWidget, public BasePage {
     QLineEdit* m_wrapper;
     QLineEdit* m_gameDir;
     QCheckBox* m_servers;
+    QCheckBox* m_autoUpdate;
 };
 
 class LCEPageProvider : public QObject, public BasePageProvider {
