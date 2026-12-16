@@ -64,9 +64,15 @@ const Edition* edition(const QString& id)
 
 const QList<Server>& defaultServers()
 {
-    // Same partnership servers Emerald adds to every instance.
     static const QList<Server> list = {
         { "Kowhaifans Clubhouse", "lce.kowhaifan.net", 25565 },
+    };
+    return list;
+}
+
+const QList<Server>& retiredServers()
+{
+    static const QList<Server> list = {
         { "BluerNetwork", "bluer-network.ddns.net", 25565 },
         { "LapboardMC", "104.168.125.227", 4444 },
     };
@@ -374,7 +380,7 @@ QString installBuild(const QString& gameDir, const QString& zipPath)
     return err;
 }
 
-bool writeServersDb(const QString& gameDir, const QList<Server>& servers)
+bool writeServersDb(const QString& gameDir, const QList<Server>& servers, const QList<Server>& remove)
 {
     const auto path = FS::PathCombine(gameDir, "servers.db");
     QList<Server> all;
@@ -408,6 +414,10 @@ bool writeServersDb(const QString& gameDir, const QList<Server>& servers)
             }
         }
     }
+    all.removeIf([&remove](const Server& srv) {
+        return std::any_of(remove.begin(), remove.end(),
+                           [&srv](const Server& r) { return r.ip == srv.ip && r.port == srv.port && r.name == srv.name; });
+    });
     all << servers;
 
     QList<Server> unique;

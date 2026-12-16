@@ -197,11 +197,15 @@ void LCEPrepareGame::executeTask()
         return;
     }
     if (inst->settings()->get("LCEAddDefaultServers").toBool()) {
-        LCE::writeServersDb(dir, LCE::defaultServers());
+        // Only once, so that a player who adds one of them again keeps it.
+        const auto retired = inst->settings()->get("LCERetiredServersRemoved").toBool() ? QList<LCE::Server>{} : LCE::retiredServers();
+        bool written = LCE::writeServersDb(dir, LCE::defaultServers(), retired);
         // Until Todd Client has moved its files (this marker), it copies servers.db from the game folder itself,
         // but only when there is none in the data folder yet.
         if (separateData && QFile::exists(FS::PathCombine(dataDir, "moved_from_game_folder.txt")))
-            LCE::writeServersDb(dataDir, LCE::defaultServers());
+            written = LCE::writeServersDb(dataDir, LCE::defaultServers(), retired) && written;
+        if (written)
+            inst->settings()->set("LCERetiredServersRemoved", true);
     }
 
     // Skin: build the "Custom Skins" pack from the account's skin, like Emerald does before launch.

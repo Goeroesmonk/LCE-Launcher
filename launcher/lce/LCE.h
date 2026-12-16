@@ -45,6 +45,8 @@ struct Server {
     quint16 port;
 };
 const QList<Server>& defaultServers();
+/** Servers that MultiLCE up to 1.2.8 added to every instance and no longer does. */
+const QList<Server>& retiredServers();
 
 struct BranchInfo {
     QStringList branches;  // "Stable" first, then "Beta" (only when there are both), then other tags
@@ -75,8 +77,9 @@ const QSet<QString>& userFiles();
 /** Removes an old build (keeping saves/settings), extracts zipPath and merges it in. Returns an error or empty. */
 QString installBuild(const QString& gameDir, const QString& zipPath);
 
-/** Merges servers into servers.db (MCSV v1 format used by LCE), deduplicated by ip:port. */
-bool writeServersDb(const QString& gameDir, const QList<Server>& servers);
+/** Merges servers into servers.db (MCSV v1 format used by LCE), deduplicated by ip:port.
+ *  Entries that match one in remove exactly (name, ip and port) are taken out. */
+bool writeServersDb(const QString& gameDir, const QList<Server>& servers, const QList<Server>& remove = {});
 
 /** The UID for a username: always the same for the same name (SHA-256 based, Emerald's 0x + 16 hex digits format). */
 QString uidForUsername(const QString& username);

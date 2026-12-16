@@ -28,6 +28,7 @@ LCEInstance::LCEInstance(SettingsObject* globalSettings, std::unique_ptr<Setting
     m_settings->registerSetting("LCEExtraArgs", "");
     m_settings->registerSetting("LCEWrapperCommand", "");
     m_settings->registerSetting("LCEAddDefaultServers", true);
+    m_settings->registerSetting("LCERetiredServersRemoved", false);
     m_settings->registerSetting("LCEAutoUpdate", false);
 }
 

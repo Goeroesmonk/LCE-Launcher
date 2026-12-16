@@ -221,7 +221,8 @@ LCEVersionPage::LCEVersionPage(LCEInstance* inst, QWidget* parent) : QWidget(par
         }
     });
     connect(m_install, &QPushButton::clicked, this, [this] {
-        LCE::installWithDialog(this, m_inst);
+        // the button says "Reinstall" unless an update is known
+        LCE::installWithDialog(this, m_inst, {}, m_inst && !m_inst->hasUpdateAvailable());
         refresh();
     });
     connect(fromZip, &QPushButton::clicked, this, [this] {
@@ -328,7 +329,7 @@ LCESettingsPage::LCESettingsPage(LCEInstance* inst, QWidget* parent) : QWidget(p
     auto* dirRow = new QHBoxLayout();
     dirRow->addWidget(m_gameDir, 1);
     dirRow->addWidget(browse);
-    m_servers = new QCheckBox(tr("Add the Emerald partner servers to the in-game server list"), this);
+    m_servers = new QCheckBox(tr("Add the Kowhaifans Clubhouse server to the in-game server list"), this);
     form->addRow(tr("Account:"), m_account);
     form->addRow(tr("Launch arguments:"), m_args);
     form->addRow(tr("Wrapper command:"), m_wrapper);

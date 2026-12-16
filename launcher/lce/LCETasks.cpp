@@ -71,7 +71,7 @@ void LCEInstallTask::executeTask()
             return;
         m_url = LCE::resolveUrl(m_templateUrl, m_branch, info ? &*info : nullptr);
         startDownload();
-    });
+    }, true);  // a release list from earlier could miss a new build
 }
 
 void LCEInstallTask::startDownload()
@@ -96,6 +96,10 @@ void LCEInstallTask::startDownload()
         const auto status = m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (status == 200 && type.contains("text/html", Qt::CaseInsensitive)) {
             m_blockedByCheck = true;
+            m_reply->abort();
+        } else if (status == 200 && !m_installedStamp.isEmpty() &&
+                   QString::fromUtf8(m_reply->rawHeader("Last-Modified")).trimmed() == m_installedStamp) {
+            m_upToDate = true;
             m_reply->abort();
         }
     });
@@ -125,6 +129,11 @@ void LCEInstallTask::downloadFinished()
 
     if (m_aborted) {
         QFile::remove(m_zipPath);
+        return;
+    }
+    if (m_upToDate) {
+        QFile::remove(m_zipPath);
+        emitSucceeded();
         return;
     }
     if (m_blockedByCheck) {
@@ -570,15 +579,8 @@ void offerLauncherThemeImport(QWidget* parent, bool firstStart)
                              QObject::tr("Could not copy:\n\n%1").arg(failed.join('\n')));
 }
 
-bool installWithDialog(QWidget* parent, LCEInstance* inst, const QString& localZip)
+static bool runInstallTask(QWidget* parent, LCEInstance* inst, LCEInstallTask& task)
 {
-    if (!inst)
-        return false;
-    if (inst->isRunning()) {
-        QMessageBox::information(parent, QObject::tr("Install"), QObject::tr("Close the game before updating it."));
-        return false;
-    }
-    LCEInstallTask task(inst->gameRoot(), inst->templateUrl(), inst->branch(), localZip);
     ProgressDialog dialog(parent);
     dialog.showSkipButton(QObject::tr("Cancel"));
     dialog.execWithTask(&task);
@@ -593,6 +595,29 @@ bool installWithDialog(QWidget* parent, LCEInstance* inst, const QString& localZ
             ->exec();
     }
     return false;
+}
+
+bool installWithDialog(QWidget* parent, LCEInstance* inst, const QString& localZip, bool reinstall)
+{
+    if (!inst)
+        return false;
+    if (inst->isRunning()) {
+        QMessageBox::information(parent, QObject::tr("Install"), QObject::tr("Close the game before updating it."));
+        return false;
+    }
+    if (!reinstall && localZip.isEmpty() && inst->isInstalled() && !inst->buildTimestamp().isEmpty()) {
+        LCEInstallTask task(inst->gameRoot(), inst->templateUrl(), inst->branch());
+        task.setInstalledStamp(inst->buildTimestamp());
+        if (!runInstallTask(parent, inst, task))
+            return false;
+        if (!task.upToDate())
+            return true;
+        QMessageBox::information(parent, QObject::tr("No Update Available"),
+                                 QObject::tr("There is no new version of %1 available.").arg(inst->name()));
+        return true;
+    }
+    LCEInstallTask task(inst->gameRoot(), inst->templateUrl(), inst->branch(), localZip);
+    return runInstallTask(parent, inst, task);
 }
 
 void checkForUpdates(QWidget* parent, bool explicitCheck)

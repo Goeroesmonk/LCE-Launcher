@@ -27,6 +27,9 @@ class LCEInstallTask : public Task {
     LCEInstallTask(QString gameDir, QString templateUrl, QString branch, QString localZip = {});
     /** Whether a download behind a browser check is opened in the user's browser (default), or fails. */
     void setBrowserFallback(bool enabled) { m_browserFallback = enabled; }
+    /** The date of the installed build: if the server still has that one, nothing is downloaded and upToDate() is set. */
+    void setInstalledStamp(const QString& stamp) { m_installedStamp = stamp; }
+    bool upToDate() const { return m_upToDate; }
     bool canAbort() const override { return true; }
 
    protected:
@@ -49,6 +52,8 @@ class LCEInstallTask : public Task {
     QString m_url;
     QString m_zipPath;
     QString m_lastModified;
+    QString m_installedStamp;
+    bool m_upToDate = false;
     QFile m_file;
     QPointer<QNetworkReply> m_reply;
     QString m_fatalError;
@@ -133,8 +138,11 @@ void offerEmeraldImport(QWidget* parent, bool firstStart);
  * With firstStart it asks only once, the first time the launcher starts.
  */
 void offerLauncherThemeImport(QWidget* parent, bool firstStart);
-/** Shows a progress dialog while installing/updating an instance. Returns true on success. */
-bool installWithDialog(QWidget* parent, LCEInstance* inst, const QString& localZip = {});
+/**
+ * Shows a progress dialog while installing/updating an instance. Returns true on success.
+ * If the installed build is still the current one it only says so, unless reinstall is set.
+ */
+bool installWithDialog(QWidget* parent, LCEInstance* inst, const QString& localZip = {}, bool reinstall = false);
 /** Runs an update check for all LCE instances in the background; reports to the status bar of parent if given. */
 void checkForUpdates(QWidget* parent, bool explicitCheck);
 QList<LCEInstance*> allInstances();
