@@ -27,6 +27,8 @@ MultiLCE is built on Prism Launcher's interface but runs **only Legacy Console E
   always gets the same UID. You can also import the UID (and name) from **LCE Emerald Launcher**, or the
   `uid.dat` of an existing instance. New accounts start with your Emerald profile if one is found. No Microsoft account is needed. Before each launch `username.txt` and
   `uid.dat` are written, and the Kowhaifans Clubhouse server is added to `servers.db` (can be turned off).
+- **Servers.** *Edit → Servers* adds, edits, sorts and removes the servers in the in-game list (`servers.db`), shows which
+  ones answer, and joins one directly if the build supports it (`-ip` and `-port`).
 - **Skins.** *Accounts → Manage Skins* (the same skin window as Prism) picks a skin, Classic/Slim model and an
   optional cape (PNG files in the `skins/capes` folder) for each LCE account. At launch it is packed into
   `Windows64Media/DLC/Custom Skins/Skin.pck`, in the same format Emerald uses, and shows up in-game under Custom Skins.

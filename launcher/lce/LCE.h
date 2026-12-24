@@ -39,6 +39,8 @@ struct Edition {
 const QList<Edition>& editions();
 const Edition* edition(const QString& id);
 
+inline constexpr quint16 DefaultPort = 25565;
+
 struct Server {
     QString name;
     QString ip;
@@ -76,6 +78,20 @@ const QSet<QString>& userFiles();
 
 /** Removes an old build (keeping saves/settings), extracts zipPath and merges it in. Returns an error or empty. */
 QString installBuild(const QString& gameDir, const QString& zipPath);
+
+/** The servers in a folder's servers.db (none if there is no such file), or nothing if it could not be read completely. */
+std::optional<QList<Server>> readServersDb(const QString& dir);
+/** Replaces a folder's servers.db (MCSV v1 format used by LCE). */
+bool saveServersDb(const QString& dir, const QList<Server>& servers);
+/** Takes out the servers that match one in remove exactly (name, ip and port). */
+void removeServers(QList<Server>& servers, const QList<Server>& remove);
+
+/** What a build of the game can do, found by looking for the texts it uses in its exe. */
+struct GameFeatures {
+    bool servers = false;  // keeps a server list in servers.db
+    bool join = false;     // joins a server at start with -ip and -port
+};
+GameFeatures gameFeatures(const QString& exePath);
 
 /** Merges servers into servers.db (MCSV v1 format used by LCE), deduplicated by ip:port.
  *  Entries that match one in remove exactly (name, ip and port) are taken out. */

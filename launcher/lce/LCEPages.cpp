@@ -19,6 +19,7 @@
 #include "icons/IconList.h"
 #include "lce/LCE.h"
 #include "lce/LCEInstance.h"
+#include "lce/LCEServersPage.h"
 #include "lce/LCETasks.h"
 #include "minecraft/auth/AccountList.h"
 #include "ui/dialogs/NewInstanceDialog.h"
@@ -336,6 +337,11 @@ LCESettingsPage::LCESettingsPage(LCEInstance* inst, QWidget* parent) : QWidget(p
     form->addRow(tr("Game folder:"), dirRow);
     m_autoUpdate = autoUpdateBox(inst, this);
     form->addRow(m_autoUpdate);
+    // Saved as soon as it is clicked: the Servers page can also turn it off.
+    connect(m_servers, &QCheckBox::clicked, this, [this](bool checked) {
+        if (m_inst)
+            m_inst->settings()->set("LCEAddDefaultServers", checked);
+    });
     form->addRow(m_servers);
     layout->addLayout(form);
     auto* hint = new QLabel(tr("Use an existing game folder (for example one from Emerald) to share its worlds. "
@@ -397,7 +403,6 @@ bool LCESettingsPage::apply()
     s->set("LCEExtraArgs", m_args->text().trimmed());
     s->set("LCEWrapperCommand", m_wrapper->text().trimmed());
     s->set("LCEGameDir", m_gameDir->text().trimmed());
-    s->set("LCEAddDefaultServers", m_servers->isChecked());
     emit m_inst->propertiesChanged();
     return true;
 }
@@ -413,6 +418,7 @@ QList<BasePage*> LCEPageProvider::getPages()
     values.append(new LCEVersionPage(m_inst));
     values.append(new LCESettingsPage(m_inst));
     values.append(new NotesPage(m_inst));
+    values.append(new LCEServersPage(m_inst));
     values.append(new ScreenshotsPage(m_inst->screenshotsFolder()));
     return values;
 }

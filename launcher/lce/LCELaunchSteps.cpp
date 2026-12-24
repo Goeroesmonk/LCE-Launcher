@@ -239,7 +239,8 @@ void LCEPrepareGame::executeTask()
     emitSucceeded();
 }
 
-LCEGameLaunch::LCEGameLaunch(LaunchTask* parent) : LaunchStep(parent)
+LCEGameLaunch::LCEGameLaunch(LaunchTask* parent, MinecraftTarget::Ptr targetToJoin)
+    : LaunchStep(parent), m_targetToJoin(std::move(targetToJoin))
 {
     connect(&m_process, &LoggedProcess::log, this, &LCEGameLaunch::logLines);
     connect(&m_process, &LoggedProcess::stateChanged, this, &LCEGameLaunch::onState);
@@ -306,7 +307,13 @@ void LCEGameLaunch::executeTask()
         return;
     }
     const auto exe = inst->exePath();
-    const auto args = inst->extraArguments();
+    auto args = inst->extraArguments();
+    if (m_targetToJoin && !m_targetToJoin->address.isEmpty()) {
+        if (LCE::gameFeatures(exe).join)
+            args << "-ip" << m_targetToJoin->address << "-port" << QString::number(m_targetToJoin->port);
+        else
+            emit logLine(tr("This build of the game can't join a server at start.") + "\n", MessageLevel::Warning);
+    }
     m_process.setProcessEnvironment(inst->createLaunchEnvironment());
     m_process.setWorkingDirectory(inst->gameRoot());
     m_process.setDetachable(true);

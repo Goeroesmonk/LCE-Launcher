@@ -3,6 +3,7 @@
 
 #include <QBuffer>
 #include <QDataStream>
+#include <QDateTime>
 #include <QPainter>
 #include <QDir>
 #include <QDirIterator>
@@ -18,6 +19,7 @@
 #include <QPointer>
 #include <QCryptographicHash>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <algorithm>
 
@@ -380,44 +382,87 @@ QString installBuild(const QString& gameDir, const QString& zipPath)
     return err;
 }
 
-bool writeServersDb(const QString& gameDir, const QList<Server>& servers, const QList<Server>& remove)
+namespace {
+/** Reads the servers in a servers.db into out, up to the first damaged entry. Returns whether all of it could be read. */
+bool parseServersDb(const QByteArray& data, QList<Server>& out)
 {
-    const auto path = FS::PathCombine(gameDir, "servers.db");
-    QList<Server> all;
-    QFile in(path);
-    if (in.open(QIODevice::ReadOnly)) {
-        const auto data = in.readAll();
-        in.close();
-        if (data.size() >= 12 && data.startsWith("MCSV")) {
-            QDataStream s(data);
-            s.setByteOrder(QDataStream::LittleEndian);
-            s.skipRawData(4);
-            quint32 version = 0, count = 0;
-            s >> version >> count;
-            auto readStr = [&s](QString& out) {
-                quint16 len = 0;
-                s >> len;
-                QByteArray buf(len, Qt::Uninitialized);
-                if (s.readRawData(buf.data(), len) != len)
-                    return false;
-                out = QString::fromUtf8(buf);
-                return s.status() == QDataStream::Ok;
-            };
-            for (quint32 i = 0; i < count; i++) {
-                Server srv;
-                if (!readStr(srv.ip))
-                    break;
-                s >> srv.port;
-                if (s.status() != QDataStream::Ok || !readStr(srv.name))
-                    break;
-                all << srv;
-            }
-        }
+    if (data.size() < 12 || !data.startsWith("MCSV"))
+        return false;
+    QDataStream s(data);
+    s.setByteOrder(QDataStream::LittleEndian);
+    s.skipRawData(4);
+    quint32 version = 0, count = 0;
+    s >> version >> count;
+    auto readStr = [&s](QString& str) {
+        quint16 len = 0;
+        s >> len;
+        QByteArray buf(len, Qt::Uninitialized);
+        if (s.readRawData(buf.data(), len) != len)
+            return false;
+        str = QString::fromUtf8(buf);
+        return s.status() == QDataStream::Ok;
+    };
+    for (quint32 i = 0; i < count; i++) {
+        Server srv;
+        if (!readStr(srv.ip))
+            return false;
+        s >> srv.port;
+        if (s.status() != QDataStream::Ok || !readStr(srv.name))
+            return false;
+        out << srv;
     }
-    all.removeIf([&remove](const Server& srv) {
+    return version == 1;
+}
+}  // namespace
+
+std::optional<QList<Server>> readServersDb(const QString& dir)
+{
+    QFile in(FS::PathCombine(dir, "servers.db"));
+    QList<Server> servers;
+    if (!in.exists())
+        return servers;
+    if (!in.open(QIODevice::ReadOnly) || !parseServersDb(in.readAll(), servers))
+        return std::nullopt;
+    return servers;
+}
+
+bool saveServersDb(const QString& dir, const QList<Server>& servers)
+{
+    QByteArray out;
+    QDataStream w(&out, QIODevice::WriteOnly);
+    w.setByteOrder(QDataStream::LittleEndian);
+    w.writeRawData("MCSV", 4);
+    w << quint32(1) << quint32(servers.size());
+    for (const auto& srv : servers) {
+        const auto ip = srv.ip.toUtf8(), name = srv.name.toUtf8();
+        w << quint16(ip.size());
+        w.writeRawData(ip.constData(), ip.size());
+        w << quint16(srv.port);
+        w << quint16(name.size());
+        w.writeRawData(name.constData(), name.size());
+    }
+    QDir().mkpath(dir);
+    QSaveFile f(FS::PathCombine(dir, "servers.db"));
+    return f.open(QIODevice::WriteOnly) && f.write(out) == out.size() && f.commit();
+}
+
+void removeServers(QList<Server>& servers, const QList<Server>& remove)
+{
+    servers.removeIf([&remove](const Server& srv) {
         return std::any_of(remove.begin(), remove.end(),
                            [&srv](const Server& r) { return r.ip == srv.ip && r.port == srv.port && r.name == srv.name; });
     });
+}
+
+bool writeServersDb(const QString& gameDir, const QList<Server>& servers, const QList<Server>& remove)
+{
+    QList<Server> all;
+    QFile in(FS::PathCombine(gameDir, "servers.db"));
+    if (in.open(QIODevice::ReadOnly)) {
+        parseServersDb(in.readAll(), all);
+        in.close();
+    }
+    removeServers(all, remove);
     all << servers;
 
     QList<Server> unique;
@@ -429,25 +474,27 @@ bool writeServersDb(const QString& gameDir, const QList<Server>& servers, const 
             unique << srv;
         }
     }
+    return saveServersDb(gameDir, unique);
+}
 
-    QByteArray out;
-    QDataStream w(&out, QIODevice::WriteOnly);
-    w.setByteOrder(QDataStream::LittleEndian);
-    w.writeRawData("MCSV", 4);
-    w << quint32(1) << quint32(unique.size());
-    for (const auto& srv : unique) {
-        const auto ip = srv.ip.toUtf8(), name = srv.name.toUtf8();
-        w << quint16(ip.size());
-        w.writeRawData(ip.constData(), ip.size());
-        w << quint16(srv.port);
-        w << quint16(name.size());
-        w.writeRawData(name.constData(), name.size());
-    }
-    QDir().mkpath(gameDir);
-    QFile f(path);
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        return false;
-    return f.write(out) == out.size();
+GameFeatures gameFeatures(const QString& exePath)
+{
+    static QHash<QString, std::pair<QDateTime, GameFeatures>> cache;
+    const auto modified = QFileInfo(exePath).lastModified();
+    const auto cached = cache.constFind(exePath);
+    if (cached != cache.constEnd() && cached->first == modified)
+        return cached->second;
+    GameFeatures features;
+    QFile exe(exePath);
+    if (!exe.open(QIODevice::ReadOnly))
+        return features;
+    const auto data = exe.readAll();
+    // The option is compared as a wide string; the zeros around it keep it from matching inside another text.
+    static const QByteArray ipOption("\0\0-\0i\0p\0\0\0", 10);
+    features.servers = data.contains("servers.db");
+    features.join = data.contains(ipOption);
+    cache.insert(exePath, { modified, features });
+    return features;
 }
 
 QString uidForUsername(const QString& username)

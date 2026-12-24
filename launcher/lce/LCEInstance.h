@@ -33,6 +33,8 @@ class LCEInstance : public MinecraftInstance {
      */
     QString playerDataFolder() const;
     QString screenshotsFolder() const;
+    /** The folder with the servers.db that the game uses. */
+    QString serversFolder() const;
 
     QList<Task::Ptr> createUpdateTask() override { return {}; }
     LaunchTask* createLaunchTask(AuthSessionPtr session, MinecraftTarget::Ptr targetToJoin) override;

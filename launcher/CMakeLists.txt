@@ -749,6 +749,8 @@ set(LCE_SOURCES
     lce/LCETasks.h
     lce/LCEPages.cpp
     lce/LCEPages.h
+    lce/LCEServersPage.cpp
+    lce/LCEServersPage.h
     lce/LCEAccountDialog.cpp
     lce/LCEAccountDialog.h
 )

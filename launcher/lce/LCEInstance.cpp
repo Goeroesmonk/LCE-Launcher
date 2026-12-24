@@ -77,6 +77,17 @@ QString LCEInstance::screenshotsFolder() const
     return FS::PathCombine(playerDataFolder(), "screenshots");
 }
 
+QString LCEInstance::serversFolder() const
+{
+    // Todd Client takes over the list of the game folder when it moves its files, which it marks with this file.
+    const auto data = playerDataFolder();
+    for (const auto* file : { "servers.db", "moved_from_game_folder.txt" }) {
+        if (QFile::exists(FS::PathCombine(data, file)))
+            return data;
+    }
+    return gameRoot();
+}
+
 QString LCEInstance::editionId() const
 {
     return m_settings->get("LCEEdition").toString();
@@ -201,7 +212,6 @@ QString LCEInstance::getStatusbarDescription()
 
 LaunchTask* LCEInstance::createLaunchTask(AuthSessionPtr session, MinecraftTarget::Ptr targetToJoin)
 {
-    Q_UNUSED(targetToJoin)
     updateRuntimeContext();
     auto process = LaunchTask::create(this);
     auto* pptr = process.get();
@@ -219,7 +229,7 @@ LaunchTask* LCEInstance::createLaunchTask(AuthSessionPtr session, MinecraftTarge
 
     process->appendStep(makeShared<LCEPrepareGame>(pptr, session));
     process->appendStep(makeShared<TextPrint>(pptr, verboseDescription(session, nullptr), MessageLevel::Launcher));
-    process->appendStep(makeShared<LCEGameLaunch>(pptr));
+    process->appendStep(makeShared<LCEGameLaunch>(pptr, targetToJoin));
 
     if (!getPostExitCommand().isEmpty()) {
         auto step = makeShared<LaunchCommand>(pptr, getPostExitCommand(), tr("Post-Launch"));

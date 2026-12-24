@@ -7,6 +7,7 @@
 #include "LoggedProcess.h"
 #include "launch/LaunchStep.h"
 #include "minecraft/auth/AuthSession.h"
+#include "minecraft/launch/MinecraftTarget.h"
 
 class LCEInstallTask;
 class QNetworkReply;
@@ -53,7 +54,7 @@ class LCEPrepareGame : public LaunchStep {
 class LCEGameLaunch : public LaunchStep {
     Q_OBJECT
    public:
-    explicit LCEGameLaunch(LaunchTask* parent);
+    LCEGameLaunch(LaunchTask* parent, MinecraftTarget::Ptr targetToJoin);
     void executeTask() override;
     bool abort() override;
     void proceed() override;
@@ -66,6 +67,7 @@ class LCEGameLaunch : public LaunchStep {
     /** The game logs to logs/latest.log, not to its console: show what it adds while it runs. */
     void pollGameLog();
 
+    MinecraftTarget::Ptr m_targetToJoin;
     LoggedProcess m_process;
     bool m_mayProceed = false;
     QTimer m_logTimer;
