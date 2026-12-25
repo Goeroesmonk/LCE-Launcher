@@ -39,7 +39,7 @@ const QList<Edition>& editions()
         { "cafeberry", "Cafeberry", QObject::tr("Project aiming to faithfully backport TUs, add cross-play and more!"),
           "https://gitea.str1k3r.xyz/cafeberry/cafeberry/releases/download/latest/LCEWindows64.zip", "lce_cafeberry" },
         { "revelations", "Legacy Revelations", QObject::tr("QoL, performance, hardcore mode, & security features for LCE."),
-          "https://git.revela.dev/itsRevela/LCE-Revelations/releases/download/Nightly/LCE-Revelations-Client-Win64.zip",
+          "https://kowhaifan.net/revelations.zip",
           "lce_revelations" },
         { "legacy_evolved", "neoLegacy", QObject::tr("Backporting newer title updates and Minigames back to LCE"),
           "https://git.neolegacy.dev/neoStudiosLCE/neoLegacy/releases/download/latest/neoLegacyWindows64.zip", "lce_neolegacy" },
