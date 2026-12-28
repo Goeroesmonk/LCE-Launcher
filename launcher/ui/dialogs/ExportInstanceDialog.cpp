@@ -50,7 +50,10 @@
 
 #include <FileSystem.h>
 #include <icons/IconList.h>
+#include <QCheckBox>
 #include <QDebug>
+#include <QDirIterator>
+#include <QLabel>
 #include <QFileInfo>
 #include <QPushButton>
 #include <QSaveFile>
@@ -59,6 +62,8 @@
 #include <functional>
 #include "Application.h"
 #include "SeparatorPrefixTree.h"
+#include "lce/LCE.h"
+#include "lce/LCEInstance.h"
 
 ExportInstanceDialog::ExportInstanceDialog(BaseInstance* instance, QWidget* parent)
     : QDialog(parent), m_ui(new Ui::ExportInstanceDialog), m_instance(instance)
@@ -67,14 +72,44 @@ ExportInstanceDialog::ExportInstanceDialog(BaseInstance* instance, QWidget* pare
     auto model = new QFileSystemModel(this);
     model->setIconProvider(&m_icons);
     auto root = instance->instanceRoot();
+    auto prefix = QDir(root).relativeFilePath(instance->gameRoot());
+    auto* lce = dynamic_cast<LCEInstance*>(instance);
+    if (lce && !lce->settings()->get("LCEGameDir").toString().isEmpty()) {
+        // The game is in a folder that the user chose: export that one as the game folder of the instance.
+        root = lce->gameRoot();
+        prefix.clear();
+        m_prefix = "game/";
+    }
+    m_root = root;
     m_proxyModel = new FileIgnoreProxy(root, this);
     m_proxyModel->setSourceModel(model);
-    auto prefix = QDir(instance->instanceRoot()).relativeFilePath(instance->gameRoot());
     for (auto path : { "logs", "crash-reports", ".cache", ".fabric", ".quilt" }) {
         m_proxyModel->ignoreFilesWithPath().insert(FS::PathCombine(prefix, path));
     }
     m_proxyModel->ignoreFilesWithName().append({ ".DS_Store", "thumbs.db", "Thumbs.db" });
+    if (lce && !QFile::exists(ignoreFileName())) {
+        // Servers know players by this ID, so it shouldn't end up in a zip that is shared. The launcher writes both files at every start.
+        for (auto path : { "uid.dat", "username.txt" })
+            m_proxyModel->blockedPaths().insert(FS::PathCombine(prefix, path));
+    }
     m_proxyModel->loadBlockedPathsFromFile(ignoreFileName());
+
+    if (lce) {
+        auto* label = new QLabel(tr("Everything with a check mark is saved in the zip, including your worlds. To put it back, or to use it on "
+                                    "another PC, choose Add Instance and then Import.\n"
+                                    "Your player ID and name (uid.dat and username.txt) are left out unless you check them, so you can share the zip."),
+                                 this);
+        label->setWordWrap(true);
+        m_ui->verticalLayout->insertWidget(0, label);
+        const auto worlds = lce->worldsFolder();
+        if (QDir::cleanPath(lce->playerDataFolder()) != QDir::cleanPath(lce->gameRoot()) &&
+            !worlds.startsWith(QDir::cleanPath(lce->gameRoot()) + '/') && !QDir(worlds).isEmpty()) {
+            m_outsideWorlds = worlds;
+            m_worldsCheckBox = new QCheckBox(tr("Also save the worlds that all your %1 instances share").arg(lce->editionName()), this);
+            m_worldsCheckBox->setChecked(true);
+            m_ui->verticalLayout->insertWidget(2, m_worldsCheckBox);
+        }
+    }
 
     m_ui->treeView->setModel(m_proxyModel);
     m_ui->treeView->setRootIndex(m_proxyModel->mapFromSource(model->index(root)));
@@ -144,14 +179,27 @@ void ExportInstanceDialog::doExport()
     SaveIcon(m_instance);
 
     auto files = QFileInfoList();
-    if (!MMCZip::collectFileListRecursively(m_instance->instanceRoot(), nullptr, &files,
+    if (!MMCZip::collectFileListRecursively(m_root, nullptr, &files,
                                             std::bind(&FileIgnoreProxy::filterFile, m_proxyModel, std::placeholders::_1))) {
         QMessageBox::warning(this, tr("Error"), tr("Unable to export instance"));
         QDialog::done(QDialog::Rejected);
         return;
     }
 
-    auto task = makeShared<MMCZip::ExportToZipTask>(output, m_instance->instanceRoot(), files, "", true);
+    auto task = makeShared<MMCZip::ExportToZipTask>(output, m_root, files, m_prefix, true);
+    if (!m_prefix.isEmpty()) {
+        // instance.cfg and the icon are not in the folder that is exported
+        for (const auto& file : QDir(m_instance->instanceRoot()).entryInfoList(QDir::Files | QDir::Hidden))
+            task->addExtraPath(file.fileName(), file.absoluteFilePath());
+    }
+    if (m_worldsCheckBox && m_worldsCheckBox->isChecked()) {
+        const QDir worlds(m_outsideWorlds);
+        QDirIterator it(m_outsideWorlds, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const auto path = it.next();
+            task->addExtraPath(FS::PathCombine(LCE::ExportedWorldsDir, worlds.relativeFilePath(path)), path);
+        }
+    }
 
     connect(task.get(), &Task::failed, this,
             [this, output](QString reason) { CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show(); });

@@ -231,11 +231,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         instanceFolderMenu->addAction(ui->actionViewInstanceScreenshotsFolder);
         ui->actionViewSelectedInstFolder->setMenu(instanceFolderMenu);
 
-        auto exportInstanceMenu = new QMenu(this);
-        exportInstanceMenu->addAction(ui->actionExportInstanceZip);
-        exportInstanceMenu->addAction(ui->actionExportInstanceMrPack);
-        exportInstanceMenu->addAction(ui->actionExportInstanceFlamePack);
-        ui->actionExportInstance->setMenu(exportInstanceMenu);
+        // MultiLCE: only zip, no Java Edition modpacks
+        ui->actionExportInstance->setToolTip(tr("Save the selected instance with its worlds and settings in a zip file."));
     }
 
     // hide, disable and show stuff
@@ -262,8 +259,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             ui->mainToolBar->addAction(ui->actionCloseWindow);
         }
 
-        // MultiLCE: no Java Edition, so no Java, mods, skins or modpack export
-        for (auto* action : { ui->actionViewJavaFolder, ui->actionViewCentralModsFolder, ui->actionExportInstance }) {
+        // MultiLCE: no Java Edition, so no Java, mods or skins
+        for (auto* action : { ui->actionViewJavaFolder, ui->actionViewCentralModsFolder }) {
             action->setVisible(false);
         }
     }

@@ -39,6 +39,8 @@ struct Edition {
 const QList<Edition>& editions();
 const Edition* edition(const QString& id);
 
+/** In an exported instance: the worlds that the game keeps outside its folder. */
+inline const QString ExportedWorldsDir = QStringLiteral("shared-worlds");
 inline constexpr quint16 DefaultPort = 25565;
 
 struct Server {
@@ -90,6 +92,7 @@ void removeServers(QList<Server>& servers, const QList<Server>& remove);
 struct GameFeatures {
     bool servers = false;  // keeps a server list in servers.db
     bool join = false;     // joins a server at start with -ip and -port
+    bool worldNames = true;  // shows the name in the worldname.txt of a world
 };
 GameFeatures gameFeatures(const QString& exePath);
 

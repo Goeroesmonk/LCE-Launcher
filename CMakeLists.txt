@@ -185,8 +185,8 @@ set(Launcher_LEGACY_FMLLIBS_BASE_URL "https://files.prismlauncher.org/fmllibs/" 
 
 ######## Set version numbers ########
 set(Launcher_VERSION_MAJOR 1)
-set(Launcher_VERSION_MINOR 3)
-set(Launcher_VERSION_PATCH 1)
+set(Launcher_VERSION_MINOR 4)
+set(Launcher_VERSION_PATCH 0)
 
 set(Launcher_VERSION_NAME "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}")
 set(Launcher_VERSION_NAME4 "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}.0")
@@ -381,6 +381,9 @@ endif()
 
 find_package(ZLIB REQUIRED)
 
+# Controllers in the launcher
+find_package(SDL3 REQUIRED CONFIG)
+
 
 include(ECMQtDeclareLoggingCategory)
 
@@ -547,5 +550,13 @@ add_subdirectory(buildconfig)
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
+# MultiLCE: converts Java and console worlds. It downloads part of its source when configuring.
+option(Launcher_BUILD_WORLD_CONVERTER "Build the converter for Java, Xbox 360 and PS3 worlds" ON)
+if(Launcher_BUILD_WORLD_CONVERTER)
+    add_subdirectory(worldconverter EXCLUDE_FROM_ALL)
+    add_custom_target(worldconverter ALL DEPENDS MultiLCEWorldConverter)
+    install(TARGETS MultiLCEWorldConverter RUNTIME DESTINATION ${BINARY_DEST_DIR} COMPONENT Runtime)
+endif()
+
 # NOTE: this must always be last to appease the CMake deity of quirky install command evaluation order.
 add_subdirectory(launcher)

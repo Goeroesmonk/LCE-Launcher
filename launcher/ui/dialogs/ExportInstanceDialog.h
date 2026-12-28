@@ -43,6 +43,7 @@
 #include "FileIgnoreProxy.h"
 
 class BaseInstance;
+class QCheckBox;
 
 namespace Ui {
 class ExportInstanceDialog;
@@ -66,6 +67,12 @@ class ExportInstanceDialog : public QDialog {
     BaseInstance* m_instance;
     FileIgnoreProxy* m_proxyModel;
     FastFileIconProvider m_icons;
+    // MultiLCE: the folder that is shown, and where it goes in the zip
+    QString m_root;
+    QString m_prefix;
+    /** Worlds that this game keeps outside its folder (Todd Client). */
+    QString m_outsideWorlds;
+    QCheckBox* m_worldsCheckBox = nullptr;
 
    private slots:
     void rowsInserted(QModelIndex parent, int top, int bottom);

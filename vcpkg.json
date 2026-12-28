@@ -24,6 +24,7 @@
       "name": "libqrencode",
       "default-features": false
     },
+    "sdl3",
     "tomlplusplus",
     "zlib"
   ]

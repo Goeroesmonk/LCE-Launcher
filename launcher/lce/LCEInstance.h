@@ -22,7 +22,8 @@ class LCEInstance : public MinecraftInstance {
     void saveNow() override {}
     void loadSpecificSettings() override;
     QSet<QString> traits() const override;
-    bool canExport() const override { return false; }
+    /** Not while the game runs: it could be saving a world. */
+    bool canExport() const override { return !isRunning(); }
     void populateLaunchMenu(QMenu* menu) override;
 
     QString gameRoot() const override;
@@ -35,6 +36,8 @@ class LCEInstance : public MinecraftInstance {
     QString screenshotsFolder() const;
     /** The folder with the servers.db that the game uses. */
     QString serversFolder() const;
+    /** Windows64/GameHDD, where the game keeps its worlds. */
+    QString worldsFolder() const;
 
     QList<Task::Ptr> createUpdateTask() override { return {}; }
     LaunchTask* createLaunchTask(AuthSessionPtr session, MinecraftTarget::Ptr targetToJoin) override;

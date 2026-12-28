@@ -47,6 +47,8 @@ const QList<Edition>& editions()
           "https://git.neolegacy.dev/ProjectLCE/Client/releases/download/latest/MinecraftPS4Edition.zip", "lce_refourj" },
         { "legacy_nether_fork", "Hellish Ends", QObject::tr("QoL, random additions, and Nether/End/Aether overhaul (modded build)."),
           "https://github.com/deadvoxelx/ThatModdedRepo/releases/download/nightly/LCEWindows64.zip", "lce_hellishends" },
+        { "lostlegacy", "Lost Legacy", QObject::tr("Brings back the feel of the first Xbox 360 version, with extra features."),
+          "https://github.com/SailsYT/Lost-LegacyTU0/releases/latest/download/LOSTLEGACY.zip", "lce_lostlegacy" },
         { "moon_edition", "Moon Edition", QObject::tr("Galacticraft LCE port (modded build)."),
           "https://github.com/blazin-blaze/moon-edition/releases/latest/download/moonEditionWindows64.zip", "lce_moonedition" },
         { CustomEditionId, QObject::tr("Custom URL"),
@@ -278,7 +280,7 @@ const QSet<QString>& keepOnUpdate()
     static const QSet<QString> set = [] {
         QSet<QString> s{ "Windows64", "Windows64Media", "uid.dat", "username.txt", "settings.dat", "servers.dat", "servers.txt",
                          "server.properties", "options.txt", "servers.db", "workshop_files.json", "screenshots", TimestampFile,
-                         "proton_prefix" };
+                         "proton_prefix", "user_playlist" };  // the last one is for songs in Lost Legacy
         for (int i = 0; i <= 10; i++)
             s.insert(QString("profile%1.dat").arg(i));
         return s;
@@ -493,6 +495,7 @@ GameFeatures gameFeatures(const QString& exePath)
     static const QByteArray ipOption("\0\0-\0i\0p\0\0\0", 10);
     features.servers = data.contains("servers.db");
     features.join = data.contains(ipOption);
+    features.worldNames = data.contains("worldname.txt");
     cache.insert(exePath, { modified, features });
     return features;
 }

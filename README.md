@@ -16,7 +16,7 @@ MultiLCE is built on Prism Launcher's interface but runs **only Legacy Console E
 [LCE Emerald Launcher](https://github.com/LCE-Hub/LCE-Emerald-Launcher):
 
 - **LCE instances.** *Add Instance → Legacy Console Edition* lists the same editions as Emerald
-  (neoLegacy, Cafeberry, Legacy Revelations, ReFourJ, Hellish Ends, Moon Edition, Todd Client) plus any custom
+  (neoLegacy, Cafeberry, Legacy Revelations, ReFourJ, Hellish Ends, Lost Legacy, Moon Edition, Todd Client) plus any custom
   zip URL. Pick a branch: *Stable* is the newest `v*` release, the other branches are the repo's release tags
   (works for GitHub, Gitea/Forgejo and GitLab release links).
 - **Install and update like Emerald.** The build zip is downloaded (3 tries), game files are replaced while
@@ -29,6 +29,18 @@ MultiLCE is built on Prism Launcher's interface but runs **only Legacy Console E
   `uid.dat` are written, and the Kowhaifans Clubhouse server is added to `servers.db` (can be turned off).
 - **Servers.** *Edit → Servers* adds, edits, sorts and removes the servers in the in-game list (`servers.db`), shows which
   ones answer, and joins one directly if the build supports it (`-ip` and `-port`).
+- **Worlds.** *Edit → Worlds* lists the worlds of a game to rename, copy or delete, and adds worlds from zip or `.ms` files.
+  *Download Worlds* gets worlds from the [LCE Workshop](https://github.com/LCE-Hub/LCE-Workshop). Xbox 360 worlds up to TU19 and
+  PS3 worlds up to 1.12 are imported with everything in them; from newer console worlds and Java worlds the blocks, signs and what is
+  in chests and other containers. Blocks that LCE doesn't have become a similar one, other items are left out.
+- **Texture packs.** *Edit → Texture Packs* lists the texture and mash-up packs of a game to enable, disable or remove, adds
+  LCE packs from a file, and downloads them from the [LCE Workshop](https://github.com/LCE-Hub/LCE-Workshop). Packs that
+  replace the default textures of the game are undone when you remove them. Java resource packs (1.5 or later) are
+  converted when you add them: blocks, items, mobs, armor, paintings and the sky, but not menus, sounds and models.
+- **Backup and restore.** *Export* saves an instance with its worlds and settings in a zip. *Add Instance → Import* (or dropping
+  the zip on the window) makes an instance from it again, on this PC or another one. `uid.dat` is left out unless you add it.
+- **Controllers.** The launcher can be used with an Xbox, PlayStation or Switch controller, including typing with a keyboard on
+  the screen. The tooltip of the setting (*Settings → General*) says what each button does.
 - **Skins.** *Accounts → Manage Skins* (the same skin window as Prism) picks a skin, Classic/Slim model and an
   optional cape (PNG files in the `skins/capes` folder) for each LCE account. At launch it is packed into
   `Windows64Media/DLC/Custom Skins/Skin.pck`, in the same format Emerald uses, and shows up in-game under Custom Skins.
@@ -55,6 +67,9 @@ CMake, a C++23 compiler and vcpkg or system libraries. On Windows with Visual St
 cmake --preset default -DCMAKE_PREFIX_PATH=<Qt>\6.8.3\msvc2022_64 -DENABLE_LTO=OFF
 cmake --build build --config Release
 ```
+
+The world converter (`worldconverter/`) downloads part of its source when configuring. Turn it off with
+`-DLauncher_BUILD_WORLD_CONVERTER=OFF`.
 
 ## License
 

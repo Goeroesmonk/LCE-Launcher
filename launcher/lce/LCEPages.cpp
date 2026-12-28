@@ -20,6 +20,8 @@
 #include "lce/LCE.h"
 #include "lce/LCEInstance.h"
 #include "lce/LCEServersPage.h"
+#include "lce/LCETexturePacksPage.h"
+#include "lce/LCEWorldsPage.h"
 #include "lce/LCETasks.h"
 #include "minecraft/auth/AccountList.h"
 #include "ui/dialogs/NewInstanceDialog.h"
@@ -413,13 +415,16 @@ bool LCESettingsPage::apply()
 QList<BasePage*> LCEPageProvider::getPages()
 {
     QList<BasePage*> values;
+    // Same order as in Prism Launcher
     values.append(new LogPage(m_inst));
-    values.append(new OtherLogsPage("logs", tr("Other Logs"), "Other-Logs", m_inst));
     values.append(new LCEVersionPage(m_inst));
-    values.append(new LCESettingsPage(m_inst));
+    values.append(new LCETexturePacksPage(m_inst));
     values.append(new NotesPage(m_inst));
+    values.append(new LCEWorldsPage(m_inst));
     values.append(new LCEServersPage(m_inst));
     values.append(new ScreenshotsPage(m_inst->screenshotsFolder()));
+    values.append(new LCESettingsPage(m_inst));
+    values.append(new OtherLogsPage("logs", tr("Other Logs"), "Other-Logs", m_inst));
     return values;
 }
 

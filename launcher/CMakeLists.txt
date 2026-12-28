@@ -751,6 +751,23 @@ set(LCE_SOURCES
     lce/LCEPages.h
     lce/LCEServersPage.cpp
     lce/LCEServersPage.h
+    lce/LCETexturePacksPage.cpp
+    lce/LCETexturePacksPage.h
+    lce/LCEJavaPack.cpp
+    lce/LCEJavaPack.h
+    lce/LCEJavaTextures.h
+    lce/LCETextures.cpp
+    lce/LCETextures.h
+    lce/LCEWorkshopDialog.cpp
+    lce/LCEWorkshopDialog.h
+    lce/LCEWorlds.cpp
+    lce/LCEWorlds.h
+    lce/LCEWorldsPage.cpp
+    lce/LCEWorldsPage.h
+    lce/LCEController.cpp
+    lce/LCEController.h
+    lce/LCEKeyboard.cpp
+    lce/LCEKeyboard.h
     lce/LCEAccountDialog.cpp
     lce/LCEAccountDialog.h
 )
@@ -1327,6 +1344,7 @@ target_link_libraries(Launcher_logic
 )
 target_link_libraries(Launcher_logic
     cmark::cmark
+    SDL3::SDL3
     LocalPeer
     Launcher_rainbow
 )

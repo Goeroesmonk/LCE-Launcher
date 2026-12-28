@@ -248,6 +248,8 @@ QList<BasePage*> NewInstanceDialog::getPages()
     // MultiLCE: Legacy Console Edition only (no Java Edition instances or modpacks)
     for (const auto& edition : LCE::editions())
         pages.append(new LCENewInstancePage(this, edition.id));
+    m_importPage = new ImportPage(this);
+    pages.append(m_importPage);
 
     return pages;
 }

@@ -47,6 +47,8 @@ class ExportToZipTask : public Task {
 
     void setExcludeFiles(QStringList excludeFiles) { m_excludeFiles = excludeFiles; }
     void addExtraFile(QString fileName, QByteArray data) { m_extraFiles.insert(fileName, data); }
+    /** Adds a file from outside the exported folder. */
+    void addExtraPath(const QString& fileName, const QString& path) { m_extraPaths.append({ fileName, path }); }
 
    protected:
     virtual void executeTask() override;
@@ -64,6 +66,7 @@ class ExportToZipTask : public Task {
     bool m_followSymlinks;
     QStringList m_excludeFiles;
     QHash<QString, QByteArray> m_extraFiles;
+    QList<std::pair<QString, QString>> m_extraPaths;
 
     QFuture<Result<>> m_buildZipFuture;
     QFutureWatcher<Result<>> m_buildZipWatcher;

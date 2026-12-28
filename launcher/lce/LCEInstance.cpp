@@ -88,6 +88,15 @@ QString LCEInstance::serversFolder() const
     return gameRoot();
 }
 
+QString LCEInstance::worldsFolder() const
+{
+    const auto worlds = [](const QString& root) { return FS::PathCombine(root, "Windows64", "GameHDD"); };
+    const auto data = playerDataFolder();
+    if (QFileInfo(worlds(data)).isDir() || QFile::exists(FS::PathCombine(data, "moved_from_game_folder.txt")))
+        return worlds(data);
+    return worlds(gameRoot());
+}
+
 QString LCEInstance::editionId() const
 {
     return m_settings->get("LCEEdition").toString();

@@ -210,11 +210,8 @@ void ImportPage::setExtraInfo(const QMap<QString, QString>& extra_info)
 void ImportPage::on_modpackBtn_clicked()
 {
     const QMimeType zip = QMimeDatabase().mimeTypeForName("application/zip");
-    auto filter = tr("Supported files") + QString(" (%1 *.mrpack)").arg(zip.globPatterns().join(" "));
-    filter += ";;" + zip.filterString();
-    //: Option for filtering for *.mrpack files when importing
-    filter += ";;" + tr("Modrinth pack") + " (*.mrpack)";
-    const QUrl url = QFileDialog::getOpenFileUrl(this, tr("Choose modpack"), modpackUrl(), filter);
+    const auto filter = zip.filterString();
+    const QUrl url = QFileDialog::getOpenFileUrl(this, tr("Choose an exported instance"), modpackUrl(), filter);
     if (url.isValid()) {
         if (url.isLocalFile()) {
             ui->modpackEdit->setText(url.toLocalFile());

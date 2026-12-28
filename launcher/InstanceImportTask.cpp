@@ -36,6 +36,9 @@
 
 #include "InstanceImportTask.h"
 
+#include "lce/LCEInstance.h"
+#include "lce/LCETasks.h"
+
 #include "Application.h"
 #include "FileSystem.h"
 #include "NullInstance.h"
@@ -174,8 +177,9 @@ void InstanceImportTask::processZipPack()
         emitFailed(tr("Unable to open supplied modpack zip file."));
         return;
     }
-    if (m_modpackType == ModpackType::Unknown) {
-        emitFailed(tr("Archive does not contain a recognized modpack type."));
+    // MultiLCE: only its own exports, no Java Edition modpacks
+    if (m_modpackType != ModpackType::MultiMC) {
+        emitFailed(tr("This zip was not made with Export in MultiLCE, so it can't be imported."));
         return;
     }
     setStatus(tr("Extracting modpack"));
@@ -356,8 +360,11 @@ void InstanceImportTask::processMultiMC()
 
     NullInstance instance(m_globalSettings, std::move(instanceSettings), m_stagingPath);
 
-    // reset time played on import... because packs.
-    instance.resetTimePlayed();
+    if (instance.instanceType() != LCEInstance::TypeName) {
+        emitFailed(tr("This is an instance of Java Edition from another launcher. MultiLCE can only import Legacy Console Edition."));
+        return;
+    }
+    // MultiLCE keeps the playtime: this is a backup, not a modpack
 
     // UUID is carried over on export, but this is a distinct instance, so give it its own
     instance.regenerateUuid();
@@ -371,7 +378,13 @@ void InstanceImportTask::processMultiMC()
     } else {
         m_instIcon = instance.iconKey();
 
-        installIcon(instance.instanceRoot(), m_instIcon);
+        // don't replace an icon that this launcher already has
+        if (!APPLICATION->icons()->iconFileExists(m_instIcon))
+            installIcon(instance.instanceRoot(), m_instIcon);
+    }
+    if (const auto error = LCE::finishImport(m_globalSettings, m_stagingPath); !error.isEmpty()) {
+        emitFailed(error);
+        return;
     }
     emitSucceeded();
 }

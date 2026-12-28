@@ -420,3 +420,36 @@
     HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
     CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
     OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## SDL 3
+
+    Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
+
+    This software is provided 'as-is', without any express or implied
+    warranty.  In no event will the authors be held liable for any damages
+    arising from the use of this software.
+
+    Permission is granted to anyone to use this software for any purpose,
+    including commercial applications, and to alter it and redistribute it
+    freely, subject to the following restrictions:
+
+    1. The origin of this software must not be misrepresented; you must not
+       claim that you wrote the original software. If you use this software
+       in a product, an acknowledgment in the product documentation would be
+       appreciated but is not required.
+    2. Altered source versions must be plainly marked as such, and must not be
+       misrepresented as being the original software.
+    3. This notice may not be removed or altered from any source distribution.
+
+## World converter (worldconverter/)
+
+    Converts Java, Xbox 360 and PS3 worlds. A separate program, GPL-3.0-only.
+
+    - worldconverter/emerald: from LCE Emerald Launcher 2.0.0, by the Emerald team, GPL-3.0.
+      https://github.com/LCE-Hub/LCE-Emerald-Launcher
+    - je2be-core by kbinani, in the version of the Emerald team, GPL-3.0.
+      https://github.com/LCE-Hub/je2be-emerald
+    - The conversion of older console saves follows LCE Save Converter by dtentiion, GPL-3.0.
+      https://github.com/dtentiion/LCE-Save-Converter
+    - ItemNumbers.h is made from minecraft-data, Copyright (c) PrismarineJS contributors, MIT license.
+      https://github.com/PrismarineJS/minecraft-data

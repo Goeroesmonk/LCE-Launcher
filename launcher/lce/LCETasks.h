@@ -128,6 +128,8 @@ class LCEImportTask final : public InstanceTask {
 };
 
 namespace LCE {
+/** Finishes an instance that was unpacked from an exported zip. Empty on success, otherwise what went wrong. */
+QString finishImport(SettingsObject* globalSettings, const QString& instanceRoot);
 /**
  * Offers to import LCE Emerald Launcher's games (its editions and custom ones) as instances.
  * With firstStart it asks only once, the first time the launcher starts.

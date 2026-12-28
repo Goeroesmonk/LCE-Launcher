@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "LCETasks.h"
 
+#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -24,6 +25,7 @@
 #include "ui/themes/ThemeManager.h"
 #include "lce/LCE.h"
 #include "lce/LCEInstance.h"
+#include "lce/LCEWorlds.h"
 #include "settings/INISettingsObject.h"
 #include "ui/dialogs/CustomMessageBox.h"
 #include "ui/dialogs/ProgressDialog.h"
@@ -328,6 +330,7 @@ void LCEUpdateCheckTask::check(const QString& id, const QString& url, const QStr
 void LCECreationTask::executeTask()
 {
     setStatus(tr("Creating instance"));
+    const auto* e = LCE::edition(m_edition);
     {
         LCEInstance inst(m_globalSettings, std::make_unique<INISettingsObject>(FS::PathCombine(m_stagingPath, "instance.cfg")),
                          m_stagingPath);
@@ -338,10 +341,9 @@ void LCECreationTask::executeTask()
         if (m_edition == LCE::CustomEditionId)
             inst.settings()->set("LCEUrl", m_customUrl);
         inst.setName(name());
-        inst.setIconKey(m_instIcon);
+        inst.setIconKey(m_instIcon == "default" && e ? e->iconKey : m_instIcon);
     }
 
-    const auto* e = LCE::edition(m_edition);
     const auto tmpl = (!e || e->id == LCE::CustomEditionId) ? m_customUrl : e->url;
     m_install = makeShared<LCEInstallTask>(FS::PathCombine(m_stagingPath, "game"), tmpl, m_branch);
     setAbortable(true);
@@ -408,7 +410,52 @@ bool LCECreationTask::abort()
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
+namespace {
+QByteArray fileHash(const QString& path)
+{
+    QFile f(path);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    return f.open(QIODevice::ReadOnly) && hash.addData(&f) ? hash.result() : QByteArray();
+}
+
+bool sameWorld(const QString& a, const QString& b)
+{
+    const auto files = QDir(a).entryList(QDir::Files | QDir::Hidden, QDir::Name);
+    if (files != QDir(b).entryList(QDir::Files | QDir::Hidden, QDir::Name))
+        return false;
+    return std::all_of(files.begin(), files.end(), [&](const QString& name) {
+        const auto hash = fileHash(QDir(a).filePath(name));
+        return !hash.isEmpty() && hash == fileHash(QDir(b).filePath(name));
+    });
+}
+}  // namespace
+
 namespace LCE {
+
+QString finishImport(SettingsObject* globalSettings, const QString& instanceRoot)
+{
+    LCEInstance inst(globalSettings, std::make_unique<INISettingsObject>(FS::PathCombine(instanceRoot, "instance.cfg")), instanceRoot);
+    // The zip has the game itself, and the shortcuts belong to the instance that was exported.
+    inst.settings()->set("LCEGameDir", "");
+    inst.setShortcuts({});
+
+    const auto exported = FS::PathCombine(instanceRoot, ExportedWorldsDir);
+    const auto worlds = inst.worldsFolder();
+    for (const auto& world : QDir(exported).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        // These worlds are shared by all instances: only add, never replace one that was played since.
+        const auto present = QDir(worlds).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+        if (std::any_of(present.begin(), present.end(),
+                        [&](const QFileInfo& other) { return sameWorld(world.absoluteFilePath(), other.absoluteFilePath()); }))
+            continue;
+        auto target = QDir(worlds).filePath(world.fileName());
+        if (QFileInfo::exists(target))
+            target = newWorldDir(worlds);
+        if (!FS::ensureFolderPathExists(worlds) || !FS::move(world.absoluteFilePath(), target))
+            return QObject::tr("Could not put back the world %1 in %2").arg(world.fileName(), QDir::toNativeSeparators(worlds));
+    }
+    QDir(exported).removeRecursively();
+    return {};
+}
 
 QList<LCEInstance*> allInstances()
 {

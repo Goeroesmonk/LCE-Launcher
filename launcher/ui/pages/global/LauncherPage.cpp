@@ -50,12 +50,14 @@
 #include "BuildConfig.h"
 #include "DesktopServices.h"
 #include "Json.h"
+#include "lce/LCEController.h"
 #include "settings/SettingsObject.h"
 #include "ui/themes/ITheme.h"
 #include "ui/themes/ThemeManager.h"
 #include "updater/ExternalUpdater.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QProcess>
 
 // FIXME: possibly move elsewhere
@@ -78,6 +80,10 @@ LauncherPage::LauncherPage(QWidget* parent) : QWidget(parent), ui(new Ui::Launch
                                                     ui->javaDirBrowseBtn }) {
         w->setVisible(false);
     }
+
+    m_controllerCheckBox = new QCheckBox(tr("&Use a controller in the launcher"), this);
+    m_controllerCheckBox->setToolTip(LCEController::help());
+    ui->userInterfaceBox->layout()->addWidget(m_controllerCheckBox);
 
     ui->sortingModeGroup->setId(ui->sortByNameBtn, Sort_Name);
     ui->sortingModeGroup->setId(ui->sortLastLaunchedBtn, Sort_LastLaunch);
@@ -242,6 +248,7 @@ void LauncherPage::applySettings()
     }
 
     s->set("MenuBarInsteadOfToolBar", ui->preferMenuBarCheckBox->isChecked());
+    s->set(LCEController::Setting, m_controllerCheckBox->isChecked());
 
     s->set("NumberOfConcurrentTasks", ui->numberOfConcurrentTasksSpinBox->value());
     s->set("NumberOfConcurrentDownloads", ui->numberOfConcurrentDownloadsSpinBox->value());
@@ -326,6 +333,7 @@ void LauncherPage::loadSettings()
     }
 
     ui->preferMenuBarCheckBox->setChecked(s->get("MenuBarInsteadOfToolBar").toBool());
+    m_controllerCheckBox->setChecked(s->get(LCEController::Setting).toBool());
 
     ui->numberOfConcurrentTasksSpinBox->setValue(s->get("NumberOfConcurrentTasks").toInt());
     ui->numberOfConcurrentDownloadsSpinBox->setValue(s->get("NumberOfConcurrentDownloads").toInt());

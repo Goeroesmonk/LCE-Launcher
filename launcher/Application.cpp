@@ -41,6 +41,7 @@
  */
 
 #include "Application.h"
+#include "lce/LCEController.h"
 #include "BuildConfig.h"
 
 #include "DataMigrationTask.h"
@@ -824,6 +825,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("CatFit", "fit");
 
         m_settings->registerSetting("StatusBarVisible", true);
+        m_settings->registerSetting(LCEController::Setting, true);
 
         m_settings->registerSetting("ToolbarsLocked", false);
 
@@ -1233,6 +1235,8 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
     }
 
     // the setup wizard applies the selected theme itself before it is shown
+    new LCEController(this);
+
     if (!createSetupWizard()) {
         m_themeManager->applyCurrentlySelectedTheme(true);
     }
